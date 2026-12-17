@@ -1,0 +1,229 @@
+package com.github.catlina.ui.repo
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccountTree
+import androidx.compose.material.icons.filled.CallMerge
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.github.catlina.data.auth.Permission
+import com.github.catlina.data.auth.PermissionSet
+import com.github.catlina.data.model.Repo
+import com.github.catlina.ui.common.ErrorView
+import com.github.catlina.ui.common.LanguageDot
+import com.github.catlina.ui.common.LoadingView
+import com.github.catlina.ui.common.MetaText
+import com.github.catlina.ui.common.RefreshableBox
+import com.github.catlina.ui.common.StatRow
+
+/**
+ * 仓库详情 = 功能入口页。
+ *
+ * 需求①：**无权限的入口直接隐藏**（不渲染），而不是灰掉。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RepoDetailScreen(
+    repo: Repo?,
+    permissions: PermissionSet,
+    loading: Boolean,
+    isRefreshing: Boolean,
+    error: String?,
+    onBack: () -> Unit,
+    onRefresh: () -> Unit,
+    onOpenCode: () -> Unit,
+    onOpenBranches: () -> Unit,
+    onOpenIssues: () -> Unit,
+    onOpenPulls: () -> Unit,
+    onDenied: (Permission) -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        repo?.fullName ?: "仓库",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                },
+            )
+        },
+    ) { inner ->
+        RefreshableBox(isRefreshing = isRefreshing, onRefresh = onRefresh, modifier = Modifier.padding(inner)) {
+            when {
+                loading && repo == null -> LoadingView()
+                error != null && repo == null -> ErrorView(error, onRetry = onRefresh)
+                repo == null -> ErrorView("仓库不存在")
+                else -> Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                ) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (repo.private) {
+                                    Icon(
+                                        Icons.Filled.Lock,
+                                        contentDescription = "私有",
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                }
+                                Text(
+                                    repo.fullName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                            if (!repo.description.isNullOrBlank()) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(repo.description, style = MaterialTheme.typography.bodyMedium)
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                repo.language?.let { LanguageDot(it) }
+                                MetaText("默认分支 " + repo.defaultBranch)
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            StatRow(
+                                "Star" to repo.stargazersCount.toString(),
+                                "Fork" to repo.forksCount.toString(),
+                                "Issue" to repo.openIssuesCount.toString(),
+                                "大小" to (repo.sizeKb.toString() + " KB"),
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+                    Text("功能", style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(8.dp))
+
+                    // ------- 需求① 核心：无权限入口隐藏 -------
+                    if (!permissions.isDenied(Permission.REPO_READ)) {
+                        EntryCard(
+                            icon = Icons.Filled.Code,
+                            title = "代码",
+                            subtitle = "浏览 ${repo.defaultBranch} 分支的文件与内容",
+                            onClick = onOpenCode,
+                        )
+                    }
+                    if (!permissions.isDenied(Permission.REPO_READ)) {
+                        EntryCard(
+                            icon = Icons.Filled.AccountTree,
+                            title = "分支",
+                            subtitle = "切换分支查看",
+                            onClick = onOpenBranches,
+                        )
+                    }
+                    if (!permissions.isDenied(Permission.ISSUE_READ)) {
+                        EntryCard(
+                            icon = Icons.Filled.ErrorOutline,
+                            title = "Issue",
+                            subtitle = "查看 Issue 列表与详情",
+                            onClick = onOpenIssues,
+                        )
+                    }
+                    if (!permissions.isDenied(Permission.PR_READ)) {
+                        EntryCard(
+                            icon = Icons.Filled.CallMerge,
+                            title = "Pull Request",
+                            subtitle = "查看 PR 列表与详情",
+                            onClick = onOpenPulls,
+                        )
+                    }
+
+                    val nothing = Permission.entries
+                        .filter { it == Permission.REPO_READ || it == Permission.ISSUE_READ || it == Permission.PR_READ }
+                        .all { permissions.isDenied(it) }
+                    if (nothing) {
+                        Spacer(Modifier.height(8.dp))
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+                                Text("无权限", style = MaterialTheme.typography.titleSmall)
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    "当前 Token 无法访问该仓库的任何功能。请换用有 repo 权限的 Token。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EntryCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp)
+            .clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                MetaText(subtitle)
+            }
+        }
+    }
+}

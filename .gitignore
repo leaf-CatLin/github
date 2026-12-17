@@ -1,0 +1,22 @@
+*.iml
+.gradle/
+local.properties
+.idea/
+.DS_Store
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.keystore
+!debug.keystore
+
+# build lock for serialized agent builds
+.build-lock/
+
+# agent build logs / scratch
+*.log
+.kotlin/
+verify/
+*.tmp
