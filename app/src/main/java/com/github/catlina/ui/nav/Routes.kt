@@ -15,8 +15,14 @@ object Routes {
     const val PROFILE = "profile"
     const val SEARCH = "search"
     const val NOTIFICATIONS = "notifications"
+    const val MY_ISSUES = "my-issues"
+    const val MY_PULLS = "my-pulls"
+    const val PROFILE_EDIT = "profile-edit"
 
     const val REPO = "repo/{owner}/{repo}"
+    const val REPO_SETTINGS = "repo-settings/{owner}/{repo}"
+    const val ISSUE_CREATE = "issue-new/{owner}/{repo}"
+    const val PR_CREATE = "pull-new/{owner}/{repo}"
     const val BRANCHES = "branches/{owner}/{repo}"
     const val CONTRIBUTORS = "contributors/{owner}/{repo}"
     const val USER = "user/{login}"
@@ -37,6 +43,9 @@ object Routes {
     fun pulls(owner: String, repo: String) = "pulls/${enc(owner)}/${enc(repo)}"
     fun issueDetail(owner: String, repo: String, number: Int) = "issue/${enc(owner)}/${enc(repo)}/$number"
     fun prDetail(owner: String, repo: String, number: Int) = "pull/${enc(owner)}/${enc(repo)}/$number"
+    fun issueCreate(owner: String, repo: String) = "issue-new/${enc(owner)}/${enc(repo)}"
+    fun prCreate(owner: String, repo: String) = "pull-new/${enc(owner)}/${enc(repo)}"
+    fun repoSettings(owner: String, repo: String) = "repo-settings/${enc(owner)}/${enc(repo)}"
 
     /** 目录浏览：path 为空表示分支根目录（此时不拼 query，避免空值匹配问题）。 */
     fun tree(owner: String, repo: String, branch: String, path: String = ""): String {

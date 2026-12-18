@@ -8,6 +8,7 @@ import androidx.navigation.NavHostController
 import com.github.catlina.data.auth.Permission
 import com.github.catlina.data.model.GitTreeEntry
 import com.github.catlina.ui.AppViewModel
+import com.github.catlina.ui.common.PollRefresh
 import com.github.catlina.ui.nav.Routes
 import com.github.catlina.ui.repos.FileTreeScreen
 
@@ -40,6 +41,9 @@ fun FileTreeRoute(
         }
         viewModel.loadTree(owner, repo, branch, repoFullName)
     }
+
+    // 停留页面时每 60s 拉一次当前页面，有差异才更新
+    PollRefresh { viewModel.loadTree(owner, repo, branch, repoFullName, force = true) }
 
     val currentEntries: List<GitTreeEntry>? = tree.data?.let { all ->
         val prefix = if (path.isBlank()) "" else path.trimEnd('/') + "/"
@@ -106,6 +110,9 @@ fun CodeViewerRoute(
         }
         viewModel.loadCode(owner, repo, branch, repoFullName, path)
     }
+
+    // 停留页面时每 60s 拉一次当前文件，有差异才更新
+    PollRefresh { viewModel.loadCode(owner, repo, branch, repoFullName, path, force = true) }
 
     CodeViewerScreen(
         repoFullName = repoFullName,

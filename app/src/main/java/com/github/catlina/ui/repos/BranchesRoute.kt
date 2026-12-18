@@ -8,6 +8,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.github.catlina.data.auth.Permission
 import com.github.catlina.ui.AppViewModel
+import com.github.catlina.ui.common.PollRefresh
 import com.github.catlina.ui.nav.Routes
 import kotlinx.coroutines.launch
 
@@ -36,6 +37,9 @@ fun BranchesRoute(
         viewModel.loadBranches(owner, repo)
     }
 
+    // 停留页面时每 60s 拉一次当前页面，有差异才更新
+    PollRefresh { viewModel.loadBranches(owner, repo, force = true) }
+
     BranchScreen(
         repoFullName = "$owner/$repo",
         branches = branches.data,
@@ -44,7 +48,7 @@ fun BranchesRoute(
         isRefreshing = branches.isRefreshing,
         error = branches.error,
         onBack = { navController.popBackStack() },
-        onRefresh = { scope.launch { viewModel.loadBranches(owner, repo) } },
+        onRefresh = { scope.launch { viewModel.loadBranches(owner, repo, force = true) } },
         onSelect = { selected ->
             navController.navigate(Routes.tree(owner, repo, selected)) {
                 popUpTo(Routes.BRANCHES) { inclusive = true }

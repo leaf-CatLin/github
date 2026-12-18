@@ -11,12 +11,40 @@
 | Issue | 列表（open/closed 切换）+ 详情 + 评论 |
 | Pull | 列表（open/closed 切换）+ 详情（含 +/− 行数、changed files） |
 | 用户 | 个人信息页（头像 / 统计）、任意用户主页（资料 + 公开仓库）、权限清单、Token 类型与 ID |
-| 搜索 | 仓库 / Issue / 用户 三类搜索 |
-| Star | 我 Star 的仓库列表 |
-| 通知 | 通知列表 |
+| 搜索 | 仓库 / Issue / 用户 三类搜索（首页内嵌输入框直接搜索，V3） |
+| Star | 我 Star 的仓库列表；Star / Watch / Fork 操作（V3） |
+| 通知 | 通知（收件箱）列表 |
 | Markdown | README / Markdown 文件渲染：标题、列表、表格、代码块、链接、图片（含 SVG）、HTML 标签 |
+| 仓库操作 | 重命名 / 描述 / 可见性 / 归档 / 删除（仅 owner，V3） |
+| Issue / PR | 列表 + 详情 + 评论 + Markdown；提交 Issue / 提交 PR（V3） |
+| 导航 | 侧边抽屉 + 底部导航（仓库 / 议题 / PR / 收件箱 / 我的）；SVG 图标（V3） |
+| 我的 | 资料、个人介绍 README、编辑资料、权限清单（V3） |
 
 全部列表页支持下拉刷新。
+
+## V3 更新
+
+- **仓库操作**（`ui/repo/RepoSettingsScreen.kt`）：仓库主页右上角齿轮（仅仓库 owner 可见）进入「仓库设置」：
+  - 重命名仓库、修改描述、切换可见性（公开 / 私有）、归档仓库（`PATCH /repos/{owner}/{repo}`）；
+  - 危险操作：删除仓库（`DELETE`，二次确认、不可恢复）；删除 / 重命名后自动刷新仓库列表。
+- **SVG 图标**（`ui/common/SvgIcon.kt` + `assets/icons/*.svg`）：引入 GitHub Octicons（MIT）SVG 图标集，由 Coil（coil-svg）解码并按主题色着色；底部导航、侧边抽屉、顶栏操作、仓库操作按钮均使用 SVG 图标。
+- **Star / Watch / Fork 按钮**：任意仓库（含他人仓库）详情页信息卡下方提供 Star / Watch（可切换已 Star / 已 Watch）与 Fork 按钮；状态来自 `GET /user/starred/...`、`GET /repos/.../subscription`；成功 / 失败有 Toast 提示，计数即时更新。
+- **提交 Issue**：Issue 列表右上角「+」→ 填写标题与 Markdown 描述 → 提交（`POST /repos/{owner}/{repo}/issues`）；成功后进入新 Issue 详情并刷新列表。
+- **提交 Pull Request**：PR 列表右上角「+」→ 指定目标仓库（owner/repo）、base 分支、来源用户（fork owner）与 head 分支（`POST /repos/{owner}/{repo}/pulls`）；跨仓库 PR 自动使用 `owner:branch` 形式的 head；预填当前仓库、默认分支与当前用户。
+- **侧边抽屉 + 底部导航**（`ui/nav/AppShell.kt`）：
+  - 菜单改为侧边弹出栏（参考 GitHub 网站风格）：用户资料头部 + 「我的仓库列表 / 议题 Issue / 拉取请求 PR / 收件箱 / 我 Star 的仓库 / 我的 / 设置 / 账号管理」；不再跳「账号管理」页面；
+  - 底部导航栏（现代应用经典样式）：「仓库 / 议题 / PR / 收件箱 / 我的」；「我的」显示当前用户头像、不展示文字；
+  - 新增全局「议题」「拉取请求」页（`involves:@me` 的 open 项），点击进入对应 Issue / PR 详情。
+- **首页内嵌搜索**：首页（我的仓库）顶部直接放搜索输入框（输入防抖自动搜索：仓库 / 用户 / Issue 三类），结果直接展示在首页，不再跳独立搜索页；用户结果可点击进入用户主页。
+- **「我的」页**（`ui/profile/`）：
+  - 展示个人介绍 README（`{login}/{login}` 仓库的 README.md，Markdown 渲染 + 图片 / SVG）；
+  - 「编辑资料」（铅笔图标）：可修改昵称 / 简介 / 公司 / 所在地 / 博客（`PATCH /user`，需要 Token 具备 `user` scope，无权限时给出提示）。
+- **缓存刷新策略（重新澄清）**：
+  - 打开页面时，同一内容距上次成功获取 **≤ 60s** 直接用缓存（不发请求），**> 60s** 才重新拉取；
+  - 停留页面期间每 **60s** 拉一次**当前页面**内容，与现有数据对比，有差异才增量更新（新条目插入 / 变化条目更新 / 不显示 loading、不整页重绘）；离开页面或切后台即暂停；
+  - 用户手动刷新（下拉 / 重试）始终立即强制重拉；
+  - 写操作（Star / Watch / Fork、改名、删除、新建 Issue / PR、改资料）成功后刷新相关数据。
+- 版本：`3.0.0`（versionCode 4）。
 
 ## V2.1 更新
 
@@ -80,13 +108,19 @@
 - 支持多账号：新增 / 切换 / 重命名 / 删除 / 退出登录；`Token_ID` = `SHA-256(明文 token)` 前 12 位十六进制，用作目录名与账号标识。
 - `token.json` 被外部删除或损坏时，会从内存快照兜底恢复并重写文件。
 
-### ③ 自动缓存（每 60s 重新拉取，下次拉取前永久有效）
+### ③ 自动缓存（V3 澄清后的刷新策略）
 
-见 `data/cache/`。
+见 `data/cache/`、`ui/AppViewModel.kt` 与 `ui/common/PollRefresh.kt`。
 
-- `CacheScheduler` 每 `60_000ms` 触发一次刷新；`AppViewModel` 注册 profile / repos / issues / pulls 等刷新动作。
-- **读取侧永不失效**：`RepoCache.get*()` 只要文件存在就返回，无论数据多旧。只有 60s 调度器**成功**刷新后才替换；刷新失败保留旧数据。
-- 下拉刷新会绕过 TTL 强制重新拉取。
+- **刷新缓存的触发条件（满足任意一条）**：
+  1. 用户手动刷新（下拉 / 重试按钮）—— 绕过缓存立即重拉；
+  2. 打开页面时，同一内容距上次成功获取 **超过 60s** —— 重拉；**60s 内直接用缓存、不发请求**；
+  3. 停留页面期间每 **60s** 拉一次**当前页面**的内容 —— 与现有数据对比，有差异才增量更新（新条目插入 / 变化条目更新），不显示 loading、不整页重绘；离开页面 / 切后台自动暂停。
+- 实现：`AppViewModel` 用 `fetchedAt` 记录各内容上次成功获取时间（key 由各 load 函数定义）实现 60s TTL；
+  各路由的 `PollRefresh` 驱动「当前页面」的 60s 轮询（仅 RESUMED 时计时）；
+  列表更新走 `mergeList` + `sameOrUpdate`：内容不变不发射、不重组；变化时按 key 增量合并。
+- **读取侧缓存**：`RepoCache` 磁盘文件（代码 / 分支索引 / Issue / PR）只要存在就可先展示；是否发起刷新由上面的 60s TTL 决定。
+- 写操作（Star / Watch / Fork、仓库改名 / 删除、新建 Issue / PR、编辑资料）成功后会使相关缓存失效 / 立即刷新。
 - `CacheEntry.isStale()` 仅用于 UI 展示「上次更新时间」，不影响可读性。
 - 二进制文件与 >1MB 的文件不落盘（页面上提示「二进制文件，不预览」）。
 

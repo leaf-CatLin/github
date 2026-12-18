@@ -8,6 +8,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.github.catlina.data.auth.Permission
 import com.github.catlina.ui.AppViewModel
+import com.github.catlina.ui.common.PollRefresh
 import kotlinx.coroutines.launch
 
 /** Issue / PR 详情路由。 */
@@ -39,6 +40,15 @@ fun DetailRoute(
         }
     }
 
+    // 停留页面时每 60s 拉一次当前详情，与现有数据对比后有差异才更新
+    PollRefresh {
+        if (isPull) {
+            viewModel.loadPullDetail(owner, repo, repoFullName, number, force = true)
+        } else {
+            viewModel.loadIssueDetail(owner, repo, repoFullName, number, force = true)
+        }
+    }
+
     DetailScreen(
         isPull = isPull,
         repoFullName = repoFullName,
@@ -55,9 +65,9 @@ fun DetailRoute(
         onRefresh = {
             scope.launch {
                 if (isPull) {
-                    viewModel.loadPullDetail(owner, repo, repoFullName, number)
+                    viewModel.loadPullDetail(owner, repo, repoFullName, number, force = true)
                 } else {
-                    viewModel.loadIssueDetail(owner, repo, repoFullName, number)
+                    viewModel.loadIssueDetail(owner, repo, repoFullName, number, force = true)
                 }
             }
         },

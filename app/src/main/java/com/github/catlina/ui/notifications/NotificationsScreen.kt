@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -36,9 +35,10 @@ import com.github.catlina.ui.common.LoadingView
 import com.github.catlina.ui.common.MetaText
 import com.github.catlina.ui.common.RefreshableBox
 import com.github.catlina.ui.common.StatusBadge
+import com.github.catlina.ui.common.SvgIcon
 import com.github.catlina.ui.common.VSpace
 
-/** 通知列表页。 */
+/** 通知（收件箱）列表页。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotificationsScreen(
@@ -47,20 +47,22 @@ fun NotificationsScreen(
     isRefreshing: Boolean,
     error: String?,
     noPermission: Boolean,
-    onBack: () -> Unit,
+    onOpenMenu: () -> Unit,
     onRefresh: () -> Unit,
+    bottomBar: @Composable () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("通知") },
+                title = { Text("收件箱") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    IconButton(onClick = onOpenMenu) {
+                        SvgIcon(name = "three-bars", contentDescription = "菜单")
                     }
                 },
             )
         },
+        bottomBar = bottomBar,
     ) { inner ->
         RefreshableBox(
             isRefreshing = isRefreshing,

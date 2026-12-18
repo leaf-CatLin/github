@@ -44,6 +44,7 @@ import com.github.catlina.ui.common.ErrorView
 import com.github.catlina.ui.common.LanguageDot
 import com.github.catlina.ui.common.LoadingView
 import com.github.catlina.ui.common.MetaText
+import com.github.catlina.ui.common.PollRefresh
 import com.github.catlina.ui.common.RefreshableBox
 import com.github.catlina.ui.common.StatRow
 import com.github.catlina.ui.common.UserAvatar
@@ -233,6 +234,8 @@ fun UserProfileRoute(viewModel: AppViewModel, navController: NavHostController, 
     val userRepos by viewModel.userRepos.collectAsStateWithLifecycle()
 
     LaunchedEffect(login) { viewModel.loadUserProfile(login) }
+    // 停留页面时每 60s 拉一次当前页面，有差异才增量更新
+    PollRefresh { viewModel.loadUserProfile(login, force = true) }
 
     UserProfileScreen(
         login = login,
@@ -243,7 +246,7 @@ fun UserProfileRoute(viewModel: AppViewModel, navController: NavHostController, 
         loading = userProfile.loading,
         isRefreshing = userProfile.isRefreshing || userRepos.isRefreshing,
         error = userProfile.error,
-        onRefresh = { viewModel.loadUserProfile(login) },
+        onRefresh = { viewModel.loadUserProfile(login, force = true) },
         onOpenRepo = { owner, repo -> navController.navigate(Routes.repo(owner, repo)) },
         onBack = { navController.popBackStack() },
     )

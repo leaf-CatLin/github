@@ -156,11 +156,17 @@ data class Issue(
     val locked: Boolean = false,
     @SerialName("pull_request") val pullRequest: PullRequestMarker? = null,
     @SerialName("html_url") val htmlUrl: String? = null,
+    /** 跨仓库搜索（/search/issues、/issues）时才有：`https://api.github.com/repos/{owner}/{repo}`。 */
+    @SerialName("repository_url") val repositoryUrl: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("updated_at") val updatedAt: String? = null,
     @SerialName("closed_at") val closedAt: String? = null,
 ) {
     val isPullRequest: Boolean get() = pullRequest != null
+
+    /** 从 `repository_url` 解析 `owner/repo`（解析失败返回空串）。 */
+    val repositoryFullName: String
+        get() = repositoryUrl?.substringAfter("/repos/", "")?.trim('/') ?: ""
 }
 
 /** Issue 列表中用于区分 PR 的标记对象，字段值不重要。 */

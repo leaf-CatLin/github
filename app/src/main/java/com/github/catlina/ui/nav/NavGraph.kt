@@ -20,12 +20,18 @@ import com.github.catlina.ui.code.FileTreeRoute
 import com.github.catlina.ui.common.NoPermissionDialog
 import com.github.catlina.ui.contributors.ContributorsRoute
 import com.github.catlina.ui.detail.DetailRoute
+import com.github.catlina.ui.home.MyIssuesRoute
+import com.github.catlina.ui.home.MyPullsRoute
+import com.github.catlina.ui.issues.CreateIssueRoute
 import com.github.catlina.ui.issues.IssuesRoute
 import com.github.catlina.ui.login.LoginRoute
 import com.github.catlina.ui.notifications.NotificationsRoute
+import com.github.catlina.ui.profile.ProfileEditRoute
 import com.github.catlina.ui.profile.ProfileRoute
 import com.github.catlina.ui.issues.PullsRoute
+import com.github.catlina.ui.pulls.CreatePullRoute
 import com.github.catlina.ui.repo.RepoRoute
+import com.github.catlina.ui.repo.RepoSettingsRoute
 import com.github.catlina.ui.repos.BranchesRoute
 import com.github.catlina.ui.repos.ReposRoute
 import com.github.catlina.ui.repos.StarredRoute
@@ -64,19 +70,82 @@ fun GitHubNavHost(
             SettingsRoute(viewModel, navController)
         }
         composable(Routes.REPOS) {
-            ReposRoute(viewModel, navController, onDenied)
+            DrawerScaffold(viewModel, navController, Routes.REPOS) { openMenu ->
+                ReposRoute(viewModel, navController, onDenied, openMenu)
+            }
         }
         composable(Routes.STARRED) {
             StarredRoute(viewModel, navController, onDenied)
         }
         composable(Routes.PROFILE) {
-            ProfileRoute(viewModel, navController)
+            DrawerScaffold(viewModel, navController, Routes.PROFILE) { openMenu ->
+                ProfileRoute(viewModel, navController, openMenu)
+            }
         }
         composable(Routes.SEARCH) {
             SearchRoute(viewModel, navController, onDenied)
         }
         composable(Routes.NOTIFICATIONS) {
-            NotificationsRoute(viewModel, navController, onDenied)
+            DrawerScaffold(viewModel, navController, Routes.NOTIFICATIONS) { openMenu ->
+                NotificationsRoute(viewModel, navController, onDenied, openMenu)
+            }
+        }
+        composable(Routes.MY_ISSUES) {
+            DrawerScaffold(viewModel, navController, Routes.MY_ISSUES) { openMenu ->
+                MyIssuesRoute(viewModel, navController, openMenu)
+            }
+        }
+        composable(Routes.MY_PULLS) {
+            DrawerScaffold(viewModel, navController, Routes.MY_PULLS) { openMenu ->
+                MyPullsRoute(viewModel, navController, openMenu)
+            }
+        }
+        composable(Routes.PROFILE_EDIT) {
+            ProfileEditRoute(viewModel, navController)
+        }
+
+        // ------- V3：仓库设置 / 提交 Issue / 提交 PR -------
+        composable(
+            route = Routes.REPO_SETTINGS,
+            arguments = listOf(
+                navArgument("owner") { type = NavType.StringType },
+                navArgument("repo") { type = NavType.StringType },
+            ),
+        ) { entry ->
+            RepoSettingsRoute(
+                viewModel = viewModel,
+                navController = navController,
+                owner = Routes.dec(entry.arguments?.getString("owner")),
+                repoName = Routes.dec(entry.arguments?.getString("repo")),
+            )
+        }
+        composable(
+            route = Routes.ISSUE_CREATE,
+            arguments = listOf(
+                navArgument("owner") { type = NavType.StringType },
+                navArgument("repo") { type = NavType.StringType },
+            ),
+        ) { entry ->
+            CreateIssueRoute(
+                viewModel = viewModel,
+                navController = navController,
+                owner = Routes.dec(entry.arguments?.getString("owner")),
+                repo = Routes.dec(entry.arguments?.getString("repo")),
+            )
+        }
+        composable(
+            route = Routes.PR_CREATE,
+            arguments = listOf(
+                navArgument("owner") { type = NavType.StringType },
+                navArgument("repo") { type = NavType.StringType },
+            ),
+        ) { entry ->
+            CreatePullRoute(
+                viewModel = viewModel,
+                navController = navController,
+                owner = Routes.dec(entry.arguments?.getString("owner")),
+                repo = Routes.dec(entry.arguments?.getString("repo")),
+            )
         }
 
         composable(

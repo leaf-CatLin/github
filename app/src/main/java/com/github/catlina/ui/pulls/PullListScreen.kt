@@ -38,6 +38,7 @@ import com.github.catlina.ui.common.LoadingView
 import com.github.catlina.ui.common.MetaText
 import com.github.catlina.ui.common.RefreshableBox
 import com.github.catlina.ui.common.StatusBadge
+import com.github.catlina.ui.common.SvgIcon
 
 /** Pull Request 列表。 */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -53,6 +54,7 @@ fun PullListScreen(
     onStateChange: (String) -> Unit,
     onRefresh: () -> Unit,
     onOpen: (PullRequest) -> Unit,
+    onCreate: (() -> Unit)? = null,
 ) {
     Scaffold(
         topBar = {
@@ -66,6 +68,13 @@ fun PullListScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                },
+                actions = {
+                    if (onCreate != null) {
+                        IconButton(onClick = onCreate) {
+                            SvgIcon(name = "plus", contentDescription = "提交 Pull Request")
+                        }
                     }
                 },
             )

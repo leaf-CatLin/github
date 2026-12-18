@@ -11,6 +11,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.github.catlina.data.auth.Permission
 import com.github.catlina.ui.AppViewModel
+import com.github.catlina.ui.common.PollRefresh
 import com.github.catlina.ui.nav.Routes
 import kotlinx.coroutines.launch
 
@@ -36,6 +37,8 @@ fun IssuesRoute(
         }
         viewModel.loadIssues(owner, repo, repoFullName, state)
     }
+    // 停留页面时每 60s 拉一次当前页面，有差异才增量更新
+    PollRefresh { viewModel.loadIssues(owner, repo, repoFullName, state, silent = true, forceRefresh = true) }
 
     IssueListScreen(
         repoFullName = repoFullName,
@@ -49,6 +52,12 @@ fun IssuesRoute(
         onRefresh = { scope.launch { viewModel.loadIssues(owner, repo, repoFullName, state, forceRefresh = true) } },
         onOpen = { issue ->
             navController.navigate(Routes.issueDetail(owner, repo, issue.number))
+        },
+        // 需求①：无 ISSUE_WRITE 权限时隐藏「提交 Issue」入口
+        onCreate = if (!permissions.isDenied(Permission.ISSUE_WRITE)) {
+            { navController.navigate(Routes.issueCreate(owner, repo)) }
+        } else {
+            null
         },
     )
 }
@@ -75,6 +84,8 @@ fun PullsRoute(
         }
         viewModel.loadPulls(owner, repo, repoFullName, state)
     }
+    // 停留页面时每 60s 拉一次当前页面，有差异才增量更新
+    PollRefresh { viewModel.loadPulls(owner, repo, repoFullName, state, silent = true, forceRefresh = true) }
 
     com.github.catlina.ui.pulls.PullListScreen(
         repoFullName = repoFullName,
@@ -87,5 +98,11 @@ fun PullsRoute(
         onStateChange = { state = it },
         onRefresh = { scope.launch { viewModel.loadPulls(owner, repo, repoFullName, state, forceRefresh = true) } },
         onOpen = { pr -> navController.navigate(Routes.prDetail(owner, repo, pr.number)) },
+        // 需求①：无 PR_WRITE 权限时隐藏「提交 PR」入口
+        onCreate = if (!permissions.isDenied(Permission.PR_WRITE)) {
+            { navController.navigate(Routes.prCreate(owner, repo)) }
+        } else {
+            null
+        },
     )
 }

@@ -542,6 +542,16 @@ private class FakeGitHubApi(
         perPage: Int,
     ): ApiResult<List<Contributor>> = unused("listContributors")
     override suspend fun listUserRepos(login: String, page: Int, perPage: Int): ApiResult<List<Repo>> = unused("listUserRepos")
+    override suspend fun updateRepo(owner: String, repo: String, name: String?, description: String?, private: Boolean?, archived: Boolean?): ApiResult<Repo> = unused("updateRepo")
+    override suspend fun deleteRepo(owner: String, repo: String): ApiResult<Unit> = unused("deleteRepo")
+    override suspend fun isRepoStarred(owner: String, repo: String): Boolean? = unused("isRepoStarred")
+    override suspend fun starRepo(owner: String, repo: String, starred: Boolean): ApiResult<Unit> = unused("starRepo")
+    override suspend fun isRepoWatching(owner: String, repo: String): Boolean? = unused("isRepoWatching")
+    override suspend fun watchRepo(owner: String, repo: String, watching: Boolean): ApiResult<Unit> = unused("watchRepo")
+    override suspend fun forkRepo(owner: String, repo: String): ApiResult<Repo> = unused("forkRepo")
+    override suspend fun createIssue(owner: String, repo: String, title: String, body: String): ApiResult<Issue> = unused("createIssue")
+    override suspend fun createPull(owner: String, repo: String, title: String, body: String, head: String, base: String): ApiResult<PullRequest> = unused("createPull")
+    override suspend fun updateUser(name: String?, bio: String?, company: String?, location: String?, blog: String?): ApiResult<UserInfo> = unused("updateUser")
     override suspend fun getTree(
         owner: String,
         repo: String,

@@ -3,6 +3,7 @@ package com.github.catlina.ui.repo
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,12 +22,14 @@ import androidx.compose.material.icons.filled.CallMerge
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -48,6 +51,7 @@ import com.github.catlina.ui.common.LoadingView
 import com.github.catlina.ui.common.MetaText
 import com.github.catlina.ui.common.RefreshableBox
 import com.github.catlina.ui.common.StatRow
+import com.github.catlina.ui.common.SvgIcon
 import com.github.catlina.ui.common.UserAvatar
 import com.github.catlina.ui.markdown.MarkdownText
 import com.github.catlina.ui.markdown.repoImageResolver
@@ -70,6 +74,14 @@ fun RepoDetailScreen(
     readmeError: String?,
     contributors: List<Contributor>?,
     contributorsLoading: Boolean,
+    /** 当前用户是否已 Star / Watch（null = 未知）。 */
+    starred: Boolean?,
+    watching: Boolean?,
+    onToggleStar: () -> Unit,
+    onToggleWatch: () -> Unit,
+    onFork: () -> Unit,
+    /** 仓库设置入口（仅 owner 可见；null 时不显示）。 */
+    onOpenRepoSettings: (() -> Unit)?,
     onOpenUser: (String) -> Unit,
     onOpenContributors: () -> Unit,
     onBack: () -> Unit,
@@ -94,6 +106,13 @@ fun RepoDetailScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                },
+                actions = {
+                    if (onOpenRepoSettings != null) {
+                        IconButton(onClick = onOpenRepoSettings) {
+                            SvgIcon(name = "gear", contentDescription = "仓库设置")
+                        }
                     }
                 },
             )
@@ -172,6 +191,40 @@ fun RepoDetailScreen(
                                 "Fork" to repo.forksCount.toString(),
                                 "Issue" to repo.openIssuesCount.toString(),
                                 "大小" to (repo.sizeKb.toString() + " KB"),
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    // ------- V3：仓库操作按钮（Star / Watch / Fork） -------
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (!permissions.isDenied(Permission.STAR_READ)) {
+                            RepoActionButton(
+                                icon = if (starred == true) "star-fill" else "star",
+                                label = if (starred == true) "已 Star" else "Star",
+                                active = starred == true,
+                                modifier = Modifier.weight(1f),
+                                onClick = onToggleStar,
+                            )
+                        }
+                        if (!permissions.isDenied(Permission.REPO_READ)) {
+                            RepoActionButton(
+                                icon = if (watching == true) "eye" else "eye-closed",
+                                label = if (watching == true) "已 Watch" else "Watch",
+                                active = watching == true,
+                                modifier = Modifier.weight(1f),
+                                onClick = onToggleWatch,
+                            )
+                            RepoActionButton(
+                                icon = "repo-forked",
+                                label = "Fork",
+                                active = false,
+                                modifier = Modifier.weight(1f),
+                                onClick = onFork,
                             )
                         }
                     }
@@ -370,6 +423,31 @@ private fun EntryCard(
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 MetaText(subtitle)
             }
+        }
+    }
+}
+
+/** 仓库操作按钮（Star / Watch / Fork）：SVG 图标 + 文本；激活状态用实心按钮。 */
+@Composable
+private fun RepoActionButton(
+    icon: String,
+    label: String,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val padding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+    if (active) {
+        Button(onClick = onClick, modifier = modifier, contentPadding = padding) {
+            SvgIcon(name = icon, contentDescription = null, size = 16.dp)
+            Spacer(Modifier.width(4.dp))
+            Text(label, maxLines = 1)
+        }
+    } else {
+        OutlinedButton(onClick = onClick, modifier = modifier, contentPadding = padding) {
+            SvgIcon(name = icon, contentDescription = null, size = 16.dp)
+            Spacer(Modifier.width(4.dp))
+            Text(label, maxLines = 1)
         }
     }
 }

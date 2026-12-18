@@ -47,6 +47,50 @@ interface GitHubApi {
     suspend fun getTree(owner: String, repo: String, branch: String, recursive: Boolean = true): ApiResult<GitTree>
     suspend fun getContents(owner: String, repo: String, path: String, ref: String?): ApiResult<List<ContentEntry>>
 
+    // ---------- 仓库写操作 ----------
+    /** 修改仓库信息（重命名 / 描述 / 可见性 / 归档），只提交非 null 字段。 */
+    suspend fun updateRepo(
+        owner: String,
+        repo: String,
+        name: String? = null,
+        description: String? = null,
+        private: Boolean? = null,
+        archived: Boolean? = null,
+    ): ApiResult<Repo>
+
+    /** 删除仓库（危险操作，需要 admin 权限）。 */
+    suspend fun deleteRepo(owner: String, repo: String): ApiResult<Unit>
+
+    /** 当前用户是否 Star 了该仓库；null = 无法判定。 */
+    suspend fun isRepoStarred(owner: String, repo: String): Boolean?
+
+    /** Star / 取消 Star。 */
+    suspend fun starRepo(owner: String, repo: String, starred: Boolean): ApiResult<Unit>
+
+    /** 当前用户是否关注（watch）该仓库；null = 无法判定。 */
+    suspend fun isRepoWatching(owner: String, repo: String): Boolean?
+
+    /** Watch / 取消 Watch。 */
+    suspend fun watchRepo(owner: String, repo: String, watching: Boolean): ApiResult<Unit>
+
+    /** Fork 仓库（返回新建的 fork 仓库）。 */
+    suspend fun forkRepo(owner: String, repo: String): ApiResult<Repo>
+
+    // ---------- Issue / PR 写操作 ----------
+    suspend fun createIssue(owner: String, repo: String, title: String, body: String): ApiResult<Issue>
+
+    /** 创建 PR：`head` 为 `owner:branch`（跨仓库）或 `branch`（同仓库），`base` 为目标分支。 */
+    suspend fun createPull(owner: String, repo: String, title: String, body: String, head: String, base: String): ApiResult<PullRequest>
+
+    /** 修改当前登录用户的个人资料。 */
+    suspend fun updateUser(
+        name: String? = null,
+        bio: String? = null,
+        company: String? = null,
+        location: String? = null,
+        blog: String? = null,
+    ): ApiResult<UserInfo>
+
     // ---------- Issue ----------
     suspend fun listIssues(owner: String, repo: String, state: String, page: Int, perPage: Int = 30): ApiResult<List<Issue>>
     suspend fun getIssue(owner: String, repo: String, number: Int): ApiResult<Issue>

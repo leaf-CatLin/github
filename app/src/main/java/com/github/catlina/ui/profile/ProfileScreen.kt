@@ -2,7 +2,6 @@ package com.github.catlina.ui.profile
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,20 +12,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -41,12 +36,17 @@ import com.github.catlina.ui.common.MetaText
 import com.github.catlina.ui.common.RefreshableBox
 import com.github.catlina.ui.common.StatRow
 import com.github.catlina.ui.common.StatusBadge
+import com.github.catlina.ui.common.SvgIcon
 import com.github.catlina.ui.common.UserAvatar
 import com.github.catlina.ui.login.kindLabel
+import com.github.catlina.ui.markdown.MarkdownText
+import com.github.catlina.ui.markdown.repoImageResolver
 
 /**
- * 用户信息页（对应 tmp/user/{Token_ID}/INFO.json）。
- * 同时展示「自动探测到的权限清单」——需求①的可视化。
+ * 「我的」页（V3）：
+ * - 顶栏：菜单图标（侧边抽屉）+ 编辑资料；
+ * - 展示当前用户资料 + 个人介绍 README（`{login}/{login}` 仓库的 README.md）；
+ * - 保留「当前登录 / 自动探测的权限」信息。
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -58,27 +58,30 @@ fun ProfileScreen(
     loading: Boolean,
     isRefreshing: Boolean,
     error: String?,
-    onBack: () -> Unit,
+    profileReadme: String?,
+    profileReadmeLoading: Boolean,
+    onOpenMenu: () -> Unit,
     onRefresh: () -> Unit,
-    onManageAccounts: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onOpenNotifications: (() -> Unit)? = null,
+    onEditProfile: () -> Unit,
+    bottomBar: @Composable () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("我的") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    IconButton(onClick = onOpenMenu) {
+                        SvgIcon(name = "three-bars", contentDescription = "菜单")
                     }
                 },
                 actions = {
-                    androidx.compose.material3.TextButton(onClick = onManageAccounts) { Text("账号") }
-                    androidx.compose.material3.TextButton(onClick = onOpenSettings) { Text("设置") }
+                    IconButton(onClick = onEditProfile) {
+                        SvgIcon(name = "pencil", contentDescription = "编辑资料")
+                    }
                 },
             )
         },
+        bottomBar = bottomBar,
     ) { inner ->
         RefreshableBox(isRefreshing = isRefreshing, onRefresh = onRefresh, modifier = Modifier.padding(inner)) {
             when {
@@ -137,6 +140,38 @@ fun ProfileScreen(
                         }
                     }
 
+                    // ------- V3：个人介绍 README（{login}/{login} 仓库的 README.md） -------
+                    val login = user?.login
+                    if (!login.isNullOrBlank()) {
+                        Spacer(Modifier.height(12.dp))
+                        Text("个人介绍", style = MaterialTheme.typography.titleSmall)
+                        Spacer(Modifier.height(8.dp))
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        ) {
+                            when {
+                                profileReadmeLoading && profileReadme == null -> LoadingView(Modifier.padding(18.dp))
+                                profileReadme.isNullOrBlank() -> Text(
+                                    "暂无个人介绍：在 $login/$login 仓库添加 README.md 即可展示在这里",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                )
+
+                                else -> MarkdownText(
+                                    markdown = profileReadme,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    scrollable = false,
+                                    imageResolver = remember(login) {
+                                        repoImageResolver(login, login, "HEAD", "README.md")
+                                    },
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+                                )
+                            }
+                        }
+                    }
+
                     Spacer(Modifier.height(12.dp))
 
                     Card(
@@ -156,15 +191,6 @@ fun ProfileScreen(
                     }
 
                     Spacer(Modifier.height(12.dp))
-
-                    // 通知入口：无 NOTIFICATION_READ 权限时隐藏（需求①）
-                    if (onOpenNotifications != null && !permissions.isDenied(Permission.NOTIFICATION_READ)) {
-                        OutlinedButton(
-                            onClick = onOpenNotifications,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text("通知") }
-                        Spacer(Modifier.height(12.dp))
-                    }
 
                     Card(
                         modifier = Modifier.fillMaxWidth(),

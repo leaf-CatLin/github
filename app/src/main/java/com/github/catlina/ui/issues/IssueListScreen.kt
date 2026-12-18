@@ -38,6 +38,7 @@ import com.github.catlina.ui.common.LoadingView
 import com.github.catlina.ui.common.MetaText
 import com.github.catlina.ui.common.RefreshableBox
 import com.github.catlina.ui.common.StatusBadge
+import com.github.catlina.ui.common.SvgIcon
 import com.github.catlina.ui.common.parseHexColor
 
 /** Issue 列表。 */
@@ -54,6 +55,7 @@ fun IssueListScreen(
     onStateChange: (String) -> Unit,
     onRefresh: () -> Unit,
     onOpen: (Issue) -> Unit,
+    onCreate: (() -> Unit)? = null,
 ) {
     Scaffold(
         topBar = {
@@ -67,6 +69,13 @@ fun IssueListScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                },
+                actions = {
+                    if (onCreate != null) {
+                        IconButton(onClick = onCreate) {
+                            SvgIcon(name = "plus", contentDescription = "提交 Issue")
+                        }
                     }
                 },
             )

@@ -25,12 +25,16 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
 import kotlin.coroutines.resume
@@ -120,6 +124,123 @@ class GitHubApiImpl(
         val segments = repoPath(owner, repo, CONTENTS) + path.split('/').filter { it.isNotEmpty() }
         return when (val raw = perform(segments, query)) {
             is RawCall.Ok -> parseContentsBody(raw.body)
+            is RawCall.Failed -> raw.result
+        }
+    }
+
+    // endregion
+
+    // region ---------- 仓库写操作 ----------
+
+    override suspend fun updateRepo(
+        owner: String,
+        repo: String,
+        name: String?,
+        description: String?,
+        private: Boolean?,
+        archived: Boolean?,
+    ): ApiResult<Repo> {
+        val payload = buildJsonObject {
+            name?.let { put("name", it) }
+            description?.let { put("description", it) }
+            private?.let { put("private", it) }
+            archived?.let { put("archived", it) }
+        }.toString()
+        return when (val raw = perform(repoPath(owner, repo), method = "PATCH", body = payload)) {
+            is RawCall.Ok -> decodeBody(raw, Repo.serializer())
+            is RawCall.Failed -> raw.result
+        }
+    }
+
+    override suspend fun deleteRepo(owner: String, repo: String): ApiResult<Unit> =
+        when (val raw = perform(repoPath(owner, repo), method = "DELETE")) {
+            is RawCall.Ok -> ApiResult.Success(Unit)
+            is RawCall.Failed -> raw.result
+        }
+
+    override suspend fun isRepoStarred(owner: String, repo: String): Boolean? =
+        when (val raw = perform(listOf(USER, STARRED, owner, repo))) {
+            is RawCall.Ok -> true
+            is RawCall.Failed -> if (raw.statusCode == HTTP_NOT_FOUND) false else null
+        }
+
+    override suspend fun starRepo(owner: String, repo: String, starred: Boolean): ApiResult<Unit> =
+        when (val raw = perform(listOf(USER, STARRED, owner, repo), method = if (starred) "PUT" else "DELETE")) {
+            is RawCall.Ok -> ApiResult.Success(Unit)
+            is RawCall.Failed -> raw.result
+        }
+
+    override suspend fun isRepoWatching(owner: String, repo: String): Boolean? =
+        when (val raw = perform(repoPath(owner, repo, SUBSCRIPTION))) {
+            is RawCall.Ok -> true
+            is RawCall.Failed -> if (raw.statusCode == HTTP_NOT_FOUND) false else null
+        }
+
+    override suspend fun watchRepo(owner: String, repo: String, watching: Boolean): ApiResult<Unit> =
+        when (
+            val raw = perform(
+                repoPath(owner, repo, SUBSCRIPTION),
+                method = if (watching) "PUT" else "DELETE",
+                body = if (watching) """{"subscribed":true}""" else null,
+            )
+        ) {
+            is RawCall.Ok -> ApiResult.Success(Unit)
+            is RawCall.Failed -> raw.result
+        }
+
+    override suspend fun forkRepo(owner: String, repo: String): ApiResult<Repo> =
+        when (val raw = perform(repoPath(owner, repo, FORKS), method = "POST")) {
+            is RawCall.Ok -> decodeBody(raw, Repo.serializer())
+            is RawCall.Failed -> raw.result
+        }
+
+    override suspend fun createIssue(owner: String, repo: String, title: String, body: String): ApiResult<Issue> {
+        val payload = buildJsonObject {
+            put("title", title)
+            put("body", body)
+        }.toString()
+        return when (val raw = perform(repoPath(owner, repo, ISSUES), method = "POST", body = payload)) {
+            is RawCall.Ok -> decodeBody(raw, Issue.serializer())
+            is RawCall.Failed -> raw.result
+        }
+    }
+
+    override suspend fun createPull(
+        owner: String,
+        repo: String,
+        title: String,
+        body: String,
+        head: String,
+        base: String,
+    ): ApiResult<PullRequest> {
+        val payload = buildJsonObject {
+            put("title", title)
+            put("body", body)
+            put("head", head)
+            put("base", base)
+        }.toString()
+        return when (val raw = perform(repoPath(owner, repo, PULLS), method = "POST", body = payload)) {
+            is RawCall.Ok -> decodeBody(raw, PullRequest.serializer())
+            is RawCall.Failed -> raw.result
+        }
+    }
+
+    override suspend fun updateUser(
+        name: String?,
+        bio: String?,
+        company: String?,
+        location: String?,
+        blog: String?,
+    ): ApiResult<UserInfo> {
+        val payload = buildJsonObject {
+            name?.let { put("name", it) }
+            bio?.let { put("bio", it) }
+            company?.let { put("company", it) }
+            location?.let { put("location", it) }
+            blog?.let { put("blog", it) }
+        }.toString()
+        return when (val raw = perform(listOf(USER), method = "PATCH", body = payload)) {
+            is RawCall.Ok -> decodeBody(raw, UserInfo.serializer())
             is RawCall.Failed -> raw.result
         }
     }
@@ -295,9 +416,14 @@ class GitHubApiImpl(
         class Failed(val statusCode: Int, val meta: ResponseMeta, val result: ApiResult<Nothing>) : RawCall()
     }
 
-    /** 发一次 GET。路径段逐个 [HttpUrl.Builder.addPathSegment] 编码，`/` 由调用方先拆开。 */
-    private suspend fun perform(segments: List<String>, query: Map<String, String?>): RawCall {
-        val request = buildRequest(buildUrl(segments, query))
+    /** 发一次请求。路径段逐个 [HttpUrl.Builder.addPathSegment] 编码，`/` 由调用方先拆开。 */
+    private suspend fun perform(
+        segments: List<String>,
+        query: Map<String, String?> = emptyMap(),
+        method: String = "GET",
+        body: String? = null,
+    ): RawCall {
+        val request = buildRequest(buildUrl(segments, query), method, body)
         return try {
             client.newCall(request).await().use { it.toRawCall() }
         } catch (e: CancellationException) {
@@ -314,14 +440,22 @@ class GitHubApiImpl(
         return builder.build()
     }
 
-    private fun buildRequest(url: HttpUrl): Request = Request.Builder()
-        .url(url)
-        .get()
-        .header("Accept", ACCEPT_JSON)
-        .header("X-GitHub-Api-Version", API_VERSION)
-        .header("User-Agent", USER_AGENT)
-        .apply { token?.takeIf { it.isNotBlank() }?.let { header("Authorization", "Bearer $it") } }
-        .build()
+    private fun buildRequest(url: HttpUrl, method: String = "GET", body: String? = null): Request {
+        // OkHttp 要求 POST / PUT / PATCH 必须带 body；PUT 没有 body 时用空体。
+        val requestBody = when {
+            body != null -> body.toRequestBody(JSON_MEDIA_TYPE)
+            method == "GET" || method == "HEAD" || method == "DELETE" -> null
+            else -> ByteArray(0).toRequestBody(null)
+        }
+        return Request.Builder()
+            .url(url)
+            .method(method, requestBody)
+            .header("Accept", ACCEPT_JSON)
+            .header("X-GitHub-Api-Version", API_VERSION)
+            .header("User-Agent", USER_AGENT)
+            .apply { token?.takeIf { it.isNotBlank() }?.let { header("Authorization", "Bearer $it") } }
+            .build()
+    }
 
     private fun Response.toRawCall(): RawCall {
         val meta = toMeta()
@@ -518,6 +652,8 @@ class GitHubApiImpl(
         internal const val STARRED = "starred"
         internal const val BRANCHES = "branches"
         internal const val CONTRIBUTORS = "contributors"
+        internal const val SUBSCRIPTION = "subscription"
+        internal const val FORKS = "forks"
         internal const val COMMENTS = "comments"
         internal const val CONTENTS = "contents"
         internal const val GIT = "git"
@@ -536,6 +672,9 @@ class GitHubApiImpl(
         ): GitHubApiImpl = GitHubApiImpl(token = token, baseUrl = baseUrl, client = client)
     }
 }
+
+/** JSON 请求体媒体类型（写操作 POST / PATCH / PUT 用）。 */
+private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
 /** 发起 OkHttp 调用并挂起等待；协程取消时中止底层 call，避免泄漏连接。 */
 private suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->

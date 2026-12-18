@@ -41,6 +41,7 @@ import com.github.catlina.ui.common.EmptyView
 import com.github.catlina.ui.common.ErrorView
 import com.github.catlina.ui.common.LoadingView
 import com.github.catlina.ui.common.MetaText
+import com.github.catlina.ui.common.PollRefresh
 import com.github.catlina.ui.common.RefreshableBox
 import com.github.catlina.ui.common.UserAvatar
 import com.github.catlina.ui.nav.Routes
@@ -179,6 +180,8 @@ fun ContributorsRoute(
     LaunchedEffect(owner, repoName) {
         viewModel.loadContributors(owner, repoName)
     }
+    // 停留页面时每 60s 拉一次当前页面，有差异才增量更新
+    PollRefresh { viewModel.loadContributors(owner, repoName, force = true) }
 
     ContributorsScreen(
         repoFullName = "$owner/$repoName",
@@ -189,7 +192,7 @@ fun ContributorsRoute(
         userInfos = userInfos,
         onLoadUserInfo = { login -> viewModel.loadUserInfo(login) },
         onOpenUser = { login -> navController.navigate(Routes.user(login)) },
-        onRefresh = { viewModel.loadContributors(owner, repoName) },
+        onRefresh = { viewModel.loadContributors(owner, repoName, force = true) },
         onBack = { navController.popBackStack() },
     )
 }
