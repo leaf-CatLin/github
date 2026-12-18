@@ -4,6 +4,7 @@ import com.github.catlina.data.auth.Permission
 import com.github.catlina.data.model.Branch
 import com.github.catlina.data.model.Comment
 import com.github.catlina.data.model.ContentEntry
+import com.github.catlina.data.model.Contributor
 import com.github.catlina.data.model.GitTree
 import com.github.catlina.data.model.Issue
 import com.github.catlina.data.model.Notification
@@ -79,6 +80,9 @@ class GitHubApiImpl(
 
     override suspend fun listBranches(owner: String, repo: String): ApiResult<List<Branch>> =
         fetchList(repoPath(owner, repo, BRANCHES), pageQuery(1, MAX_PER_PAGE), Branch.serializer())
+
+    override suspend fun listContributors(owner: String, repo: String): ApiResult<List<Contributor>> =
+        fetchList(repoPath(owner, repo, CONTRIBUTORS), pageQuery(1, MAX_PER_PAGE), Contributor.serializer())
 
     override suspend fun getTree(
         owner: String,
@@ -498,6 +502,7 @@ class GitHubApiImpl(
         internal const val REPOS = "repos"
         internal const val STARRED = "starred"
         internal const val BRANCHES = "branches"
+        internal const val CONTRIBUTORS = "contributors"
         internal const val COMMENTS = "comments"
         internal const val CONTENTS = "contents"
         internal const val GIT = "git"

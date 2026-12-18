@@ -21,6 +21,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -29,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -45,6 +47,8 @@ fun SettingsScreen(
     repoCount: Int,
     tokenFileExists: Boolean,
     accountCount: Int,
+    codeWrap: Boolean,
+    onCodeWrapChange: (Boolean) -> Unit,
     onBack: () -> Unit,
     onClearTemp: () -> Unit,
     onLogout: () -> Unit,
@@ -95,6 +99,22 @@ fun SettingsScreen(
                     "每 60 秒自动重新拉取一次；在下次拉取之前，已缓存的数据永久有效。",
                     style = MaterialTheme.typography.bodySmall,
                 )
+            }
+
+            SectionCard("代码查看") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("自动换行", style = MaterialTheme.typography.bodyMedium)
+                        MetaText("关闭时超出屏幕的代码整页左右滚动（默认）")
+                    }
+                    Switch(
+                        checked = codeWrap,
+                        onCheckedChange = onCodeWrapChange,
+                    )
+                }
             }
 
             OutlinedButton(

@@ -4,6 +4,7 @@ import com.github.catlina.data.auth.Permission
 import com.github.catlina.data.model.Branch
 import com.github.catlina.data.model.Comment
 import com.github.catlina.data.model.ContentEntry
+import com.github.catlina.data.model.Contributor
 import com.github.catlina.data.model.GitTree
 import com.github.catlina.data.model.Issue
 import com.github.catlina.data.model.Notification
@@ -38,6 +39,8 @@ interface GitHubApi {
     suspend fun listStarred(page: Int, perPage: Int = 30): ApiResult<List<Repo>>
     suspend fun getRepo(owner: String, repo: String): ApiResult<Repo>
     suspend fun listBranches(owner: String, repo: String): ApiResult<List<Branch>>
+    /** 仓库贡献者（按贡献数降序，取第一页）。 */
+    suspend fun listContributors(owner: String, repo: String): ApiResult<List<Contributor>>
     suspend fun getTree(owner: String, repo: String, branch: String, recursive: Boolean = true): ApiResult<GitTree>
     suspend fun getContents(owner: String, repo: String, path: String, ref: String?): ApiResult<List<ContentEntry>>
 

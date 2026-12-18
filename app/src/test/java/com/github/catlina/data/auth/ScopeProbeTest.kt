@@ -9,6 +9,7 @@ import com.github.catlina.data.cache.CacheLayout
 import com.github.catlina.data.model.Branch
 import com.github.catlina.data.model.Comment
 import com.github.catlina.data.model.ContentEntry
+import com.github.catlina.data.model.Contributor
 import com.github.catlina.data.model.GitTree
 import com.github.catlina.data.model.Issue
 import com.github.catlina.data.model.Notification
@@ -534,6 +535,7 @@ private class FakeGitHubApi(
     override suspend fun listStarred(page: Int, perPage: Int): ApiResult<List<Repo>> = unused("listStarred")
     override suspend fun getRepo(owner: String, repo: String): ApiResult<Repo> = unused("getRepo")
     override suspend fun listBranches(owner: String, repo: String): ApiResult<List<Branch>> = unused("listBranches")
+    override suspend fun listContributors(owner: String, repo: String): ApiResult<List<Contributor>> = unused("listContributors")
     override suspend fun getTree(
         owner: String,
         repo: String,

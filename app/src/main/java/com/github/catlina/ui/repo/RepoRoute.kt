@@ -37,9 +37,22 @@ fun RepoRoute(
         state = if (silent) state.withRefreshing() else state.withLoading()
         val result = viewModel.loadRepoDetail(owner, repoName)
         state = if (result != null) state.withData(result) else state.withError("无法加载仓库信息")
+        // README 与贡献者跟随仓库首次加载（缓存优先）
+        if (result != null && !silent) {
+            viewModel.loadReadme(
+                owner = owner,
+                repo = repoName,
+                branch = result.defaultBranch,
+                repoFullName = result.fullName,
+            )
+            viewModel.loadContributors(owner, repoName)
+        }
     }
 
     LaunchedEffect("$owner/$repoName") { load(silent = false) }
+
+    val readme by viewModel.readme.collectAsStateWithLifecycle()
+    val contributors by viewModel.contributors.collectAsStateWithLifecycle()
 
     RepoDetailScreen(
         repo = state.data,
@@ -47,8 +60,26 @@ fun RepoRoute(
         loading = state.loading,
         isRefreshing = state.isRefreshing,
         error = state.error,
+        readmeContent = readme.data,
+        readmeLoading = readme.loading,
+        readmeError = readme.error,
+        contributors = contributors.data,
+        contributorsLoading = contributors.loading,
         onBack = { navController.popBackStack() },
-        onRefresh = { scope.launch { load(silent = true) } },
+        onRefresh = {
+            scope.launch {
+                load(silent = true)
+                state.data?.let { r ->
+                    viewModel.loadReadme(
+                        owner = owner,
+                        repo = repoName,
+                        branch = r.defaultBranch,
+                        repoFullName = r.fullName,
+                    )
+                }
+                viewModel.loadContributors(owner, repoName)
+            }
+        },
         onOpenCode = {
             val branch = state.data?.defaultBranch ?: "main"
             navController.navigate(Routes.tree(owner, repoName, branch))
@@ -62,6 +93,7 @@ fun RepoRoute(
             if (permissions.isDenied(Permission.PR_READ)) onDenied(Permission.PR_READ)
             else navController.navigate(Routes.pulls(owner, repoName))
         },
+        onOpenRepo = { o, r -> navController.navigate(Routes.repo(o, r)) },
         onDenied = onDenied,
     )
 }

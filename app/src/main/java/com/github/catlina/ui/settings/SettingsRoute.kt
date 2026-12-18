@@ -16,6 +16,7 @@ import com.github.catlina.ui.nav.Routes
 @Composable
 fun SettingsRoute(viewModel: AppViewModel, navController: NavHostController) {
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
+    val codeWrap by viewModel.codeWrap.collectAsStateWithLifecycle()
     var stats by remember { mutableStateOf(CacheStats()) }
 
     fun reload() {
@@ -31,6 +32,8 @@ fun SettingsRoute(viewModel: AppViewModel, navController: NavHostController) {
         repoCount = stats.repoCount,
         tokenFileExists = stats.tokenFileExists,
         accountCount = accounts.size,
+        codeWrap = codeWrap,
+        onCodeWrapChange = { viewModel.setCodeWrap(it) },
         onBack = { navController.popBackStack() },
         onClearTemp = {
             viewModel.clearTempCache()

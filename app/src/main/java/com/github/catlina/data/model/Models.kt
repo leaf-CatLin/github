@@ -44,6 +44,8 @@ data class Repo(
     val description: String? = null,
     val private: Boolean = false,
     val fork: Boolean = false,
+    /** Fork 仓库的源仓库（GitHub `parent` 字段）；非 Fork 时为 null。 */
+    val parent: Repo? = null,
     val archived: Boolean = false,
     @SerialName("default_branch") val defaultBranch: String = "main",
     @SerialName("stargazers_count") val stargazersCount: Int = 0,
@@ -63,6 +65,16 @@ data class Repo(
 }
 
 // ---------- 分支 / 文件 ----------
+
+/** 仓库贡献者（GET /repos/{owner}/{repo}/contributors）。 */
+@Serializable
+data class Contributor(
+    val login: String = "",
+    val id: Long = 0,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    @SerialName("html_url") val htmlUrl: String? = null,
+    val contributions: Int = 0,
+)
 
 @Serializable
 data class Branch(

@@ -12,6 +12,7 @@ import com.github.catlina.data.auth.UserInfoEnvelope
 import com.github.catlina.data.cache.CacheEntry
 import com.github.catlina.data.model.Branch
 import com.github.catlina.data.model.Comment
+import com.github.catlina.data.model.Contributor
 import com.github.catlina.data.model.GitTree
 import com.github.catlina.data.model.GitTreeEntry
 import com.github.catlina.data.model.Issue
@@ -81,6 +82,14 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     private val _code = MutableStateFlow(UiState<String>())
     val code: StateFlow<UiState<String>> = _code.asStateFlow()
 
+    /** 仓库 README 内容（默认分支，仓库主页展示）。无 README 时 error 置空字符串语义。 */
+    private val _readme = MutableStateFlow(UiState<String>())
+    val readme: StateFlow<UiState<String>> = _readme.asStateFlow()
+
+    /** 仓库贡献者列表（仓库主页展示）。 */
+    private val _contributors = MutableStateFlow(UiState<List<Contributor>>())
+    val contributors: StateFlow<UiState<List<Contributor>>> = _contributors.asStateFlow()
+
     // ------------------------------------------------------------ Issue / Pull
 
     private val _issues = MutableStateFlow(UiState<List<Issue>>())
@@ -101,6 +110,13 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     private val _search = MutableStateFlow(SearchState())
     val search: StateFlow<SearchState> = _search.asStateFlow()
+
+    // ------------------------------------------------------------ 设置
+
+    /** 代码查看是否自动换行（默认 false：不换行，超出屏幕左右滚动）。 */
+    val codeWrap: StateFlow<Boolean> = container.settings.codeWrap
+
+    fun setCodeWrap(enabled: Boolean) = container.settings.setCodeWrap(enabled)
 
     // ------------------------------------------------------------ 调度器注册的刷新动作
 
@@ -402,6 +418,39 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    private var contributorsRepoKey: String? = null
+
+    /**
+     * 拉取仓库贡献者（GET /repos/{owner}/{repo}/contributors，前 100，按贡献数降序）。
+     * 属于仓库主页的附加信息：失败不阻塞主页；切换仓库时清空上一个仓库的贡献者。
+     */
+    fun loadContributors(owner: String, repo: String) {
+        val key = "$owner/$repo"
+        if (contributorsRepoKey != key) {
+            contributorsRepoKey = key
+            _contributors.value = UiState()
+        }
+        _contributors.value = if (_contributors.value.data == null) _contributors.value.withLoading() else _contributors.value.withRefreshing()
+        viewModelScope.launch {
+            when (val result = api.listContributors(owner, repo)) {
+                is ApiResult.Success -> _contributors.value =
+                    _contributors.value.withData(result.data)
+
+                is ApiResult.NoPermission -> if (_contributors.value.data == null) {
+                    _contributors.value = _contributors.value.withNoPermission()
+                } else {
+                    _contributors.value = _contributors.value.copy(isRefreshing = false)
+                }
+
+                else -> if (_contributors.value.data == null) {
+                    _contributors.value = _contributors.value.withError(result.userMessage())
+                } else {
+                    _contributors.value = _contributors.value.copy(isRefreshing = false)
+                }
+            }
+        }
+    }
+
     // ======================================================================
     // 文件树 / 代码
     // ======================================================================
@@ -470,6 +519,48 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
                 is ApiResult.NoPermission -> if (cachedText == null) _code.value = _code.value.withNoPermission()
                 else -> if (cachedText == null) _code.value = _code.value.withError(result.userMessage())
+            }
+        }
+    }
+
+    /**
+     * 读取仓库 README（默认分支）：缓存优先（`code/{branch}/README.md`），
+     * miss 后走 Contents API；404（无 README）不视为错误。
+     */
+    fun loadReadme(owner: String, repo: String, branch: String, repoFullName: String) {
+        val cached = cache.readCodeFile(repoFullName, branch, "README.md")
+        if (cached != null) {
+            _readme.value = _readme.value.withData(cached)
+        } else {
+            _readme.value = _readme.value.withLoading()
+        }
+        viewModelScope.launch {
+            val result = api.getContents(owner, repo, "README.md", branch)
+            when (result) {
+                is ApiResult.Success -> {
+                    val entry = result.data.firstOrNull()
+                    if (entry == null) {
+                        if (cached == null) _readme.value = _readme.value.withData("")
+                        return@launch
+                    }
+                    if (entry.size > 1024L * 1024L) {
+                        if (cached == null) _readme.value = _readme.value.withData("")
+                        return@launch
+                    }
+                    val decoded = decodeContent(entry.content, entry.encoding)
+                    if (decoded == null) {
+                        if (cached == null) _readme.value = _readme.value.withData("")
+                        return@launch
+                    }
+                    cache.saveCodeText(repoFullName, branch, "README.md", decoded)
+                    _readme.value = _readme.value.withData(decoded)
+                }
+
+                is ApiResult.NoPermission -> if (cached == null) _readme.value = _readme.value.withNoPermission()
+                else -> if (cached == null) {
+                    val is404 = (result as? ApiResult.HttpError)?.code == 404
+                    if (is404) _readme.value = _readme.value.withData("") else _readme.value = _readme.value.withError(result.userMessage())
+                }
             }
         }
     }

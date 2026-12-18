@@ -14,8 +14,26 @@
 | 搜索 | 仓库 / Issue / 用户 三类搜索 |
 | Star | 我 Star 的仓库列表 |
 | 通知 | 通知列表 |
+| Markdown | README / Markdown 文件渲染：标题、列表、表格、代码块、链接、图片、HTML 标签 |
 
 全部列表页支持下拉刷新。
+
+## V2 更新
+
+- **Markdown 渲染增强**（`ui/markdown/`）：
+  - 支持 GitHub 风格 HTML 标签：`<a>`、`<img>`、`<div>`、`<p>`、`<span>`、`<br>` 等，嵌套 HTML 递归处理；标签剥离、内容按原始 HTML 语义渲染（HTML 内的 Markdown 不再二次解析）。
+  - 支持 `![alt](src)` 图片语法与 `[![alt](img)](url)` 徽章图片（点击打开链接）。
+  - 图片地址解析：相对路径按当前文件所在目录解析并拼到 `raw.githubusercontent.com`（支持 `./`、`../`、`/` 仓库根路径、绝对 URL）；加载失败或无法解析时回退为 alt 文本。
+  - http(s) 链接可点击打开浏览器。
+- **仓库主页**（`ui/repo/RepoDetailScreen.kt`）：
+  - 顶部展示仓库基本信息：描述、语言、默认分支、Star / Fork / Issue / 大小。
+  - 新增「贡献者」区块：头像、昵称、贡献数（`GET /repos/{owner}/{repo}/contributors`，前 100）。
+  - Fork 仓库展示「Fork 自 {源仓库}」并可点击进入源仓库。
+  - 「功能」入口（代码 / 分支 / Issue / PR）移动到 README 上方。
+- **代码查看**（`ui/code/CodeViewerScreen.kt`）：
+  - 取消逐行左右滚动，改为整页左右滚动（超出屏幕时整体横向滚动）。
+  - 设置页新增「代码查看 → 自动换行」开关：默认关闭（不换行、左右滚动），开启后长行自动换行；偏好持久化保存。
+- **解析器修复**：带语言名的围栏代码块识别、表格行解析、嵌套链接解析、未闭合 `**` 按字面渲染。
 
 ## 三项核心需求的实现
 
@@ -120,11 +138,11 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:testDebugUnitTest
 ```
 
-单元测试覆盖：缓存路径规格与 TTL 语义、Token 加密往返与多账号、GitHub API 状态码映射（MockWebServer）。
+单元测试覆盖：缓存路径规格与 TTL 语义、Token 加密往返与多账号、GitHub API 状态码映射（MockWebServer）、Markdown 解析器（图片 / HTML 标签 / 表格 / 列表 / 链接等）。
 
 ## 技术栈
 
-Kotlin 2.2 · Jetpack Compose (Material3) · Navigation Compose · OkHttp 5 · kotlinx.serialization · AndroidX Security Crypto · Robolectric
+Kotlin 2.2 · Jetpack Compose (Material3) · Navigation Compose · OkHttp 5 · kotlinx.serialization · AndroidX Security Crypto · Coil 2（图片加载） · Robolectric
 
 ## License
 

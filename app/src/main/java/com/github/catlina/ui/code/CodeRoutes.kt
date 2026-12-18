@@ -96,6 +96,7 @@ fun CodeViewerRoute(
 ) {
     val code by viewModel.code.collectAsStateWithLifecycle()
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
+    val wrap by viewModel.codeWrap.collectAsStateWithLifecycle()
     val repoFullName = "$owner/$repo"
 
     LaunchedEffect(repoFullName, branch, path) {
@@ -106,13 +107,14 @@ fun CodeViewerRoute(
         viewModel.loadCode(owner, repo, branch, repoFullName, path)
     }
 
-    com.github.catlina.ui.repos.CodeViewerScreen(
+    CodeViewerScreen(
         repoFullName = repoFullName,
         branch = branch,
         filePath = path,
         content = code.data,
         loading = code.loading,
         error = code.error,
+        wrap = wrap,
         onBack = { navController.popBackStack() },
     )
 }

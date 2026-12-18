@@ -8,6 +8,7 @@ import com.github.catlina.data.auth.ScopeProbe
 import com.github.catlina.data.auth.TokenStoreImpl
 import com.github.catlina.data.cache.CacheScheduler
 import com.github.catlina.data.cache.RepoCache
+import com.github.catlina.data.settings.SettingsStore
 import com.github.catlina.data.util.SystemClock
 
 /**
@@ -56,6 +57,9 @@ class AppContainer(context: Context) {
 
     /** 60 秒刷新调度器（需求③）。 */
     val scheduler: CacheScheduler = CacheScheduler(clock = SystemClock)
+
+    /** 应用偏好设置（普通 SharedPreferences，非敏感数据）。 */
+    val settings: SettingsStore = SettingsStore(appContext)
 
     /** 切换账号后同步 API 的 token。 */
     fun syncApiToken() {
