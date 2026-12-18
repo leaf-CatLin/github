@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.github.catlina.ui.common.MetaText
@@ -55,6 +56,12 @@ fun SettingsScreen(
 ) {
     var confirmClear by remember { mutableStateOf(false) }
     var confirmLogout by remember { mutableStateOf(false) }
+    // 底部版本号从安装包读取（与 build.gradle.kts 的 versionName 保持一致）
+    val context = LocalContext.current
+    val versionName = remember(context) {
+        @Suppress("DEPRECATION")
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "2.0.0"
+    }
 
     Scaffold(
         topBar = {
@@ -108,7 +115,7 @@ fun SettingsScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("自动换行", style = MaterialTheme.typography.bodyMedium)
-                        MetaText("关闭时超出屏幕的代码整页左右滚动（默认）")
+                        MetaText("关闭：整页左右滚动；开启：自动换行")
                     }
                     Switch(
                         checked = codeWrap,
@@ -128,7 +135,7 @@ fun SettingsScreen(
             ) { Text("退出登录") }
 
             Spacer(Modifier.height(8.dp))
-            MetaText("GitHub 客户端 · 版本 1.0")
+            MetaText("GitHub 客户端 · 版本 $versionName")
         }
     }
 
