@@ -254,8 +254,18 @@ object MarkdownParser {
                 when (tag.kind) {
                     HtmlKind.IMAGE -> out += Inline.Image(tag.alt.orEmpty(), tag.src.orEmpty())
                     HtmlKind.BREAK -> out += Inline.TextRun("\n")
-                    HtmlKind.LINK -> out += Inline.Link(tag.href.orEmpty(), parseHtmlInline(tag.content.orEmpty()))
-                    HtmlKind.RAW -> out += parseHtmlInline(tag.content.orEmpty())
+                    // 行内 HTML 标签（a/sub/sup/span/...）内的 Markdown 继续解析（对齐 GitHub）；
+                    // 块级标签（div/p/table/...）内按原始 HTML 内容处理。
+                    HtmlKind.LINK -> out += Inline.Link(
+                        tag.href.orEmpty(),
+                        if (tag.markdown) parseInline(tag.content.orEmpty()) else parseHtmlInline(tag.content.orEmpty()),
+                    )
+
+                    HtmlKind.RAW -> out += if (tag.markdown) {
+                        parseInline(tag.content.orEmpty())
+                    } else {
+                        parseHtmlInline(tag.content.orEmpty())
+                    }
                 }
                 i = tag.endIndex
             } else {
@@ -363,7 +373,29 @@ object MarkdownParser {
 
     private enum class HtmlKind { IMAGE, BREAK, LINK, RAW }
 
-    private data class ParsedHtml(val kind: HtmlKind, val endIndex: Int, val content: String? = null, val src: String? = null, val alt: String? = null, val href: String? = null)
+    private data class ParsedHtml(
+        val kind: HtmlKind,
+        val endIndex: Int,
+        val content: String? = null,
+        val src: String? = null,
+        val alt: String? = null,
+        val href: String? = null,
+        /** true = content 按 Markdown 解析（行内 HTML 标签）；false = 按原始 HTML 解析（块级标签）。 */
+        val markdown: Boolean = false,
+    )
+
+    /**
+     * CommonMark 块级 HTML 标签：这些标签包裹的内容不按 Markdown 解析（与 GitHub 一致）。
+     * 不在列表中的行内标签（a / sub / sup / span / strong / em / code / kbd / picture ...）内容仍按 Markdown 解析。
+     */
+    private val BLOCK_TAGS = setOf(
+        "address", "article", "aside", "base", "basefont", "blockquote", "body", "caption", "center", "col",
+        "colgroup", "dd", "details", "dialog", "dir", "div", "dl", "dt", "fieldset", "figcaption", "figure",
+        "footer", "form", "frame", "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hr",
+        "html", "iframe", "legend", "li", "link", "main", "menu", "menuitem", "nav", "noframes", "ol",
+        "optgroup", "option", "p", "param", "search", "section", "summary", "table", "tbody", "td", "tfoot",
+        "th", "thead", "title", "tr", "track", "ul",
+    )
 
     private fun tryParseLink(text: String, start: Int): ParsedLink? {
         // 支持嵌套方括号：徽章语法 [![alt](img)](url)
@@ -458,12 +490,12 @@ object MarkdownParser {
         if (tagName == "a") {
             val href = Regex("""href\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(raw)?.groupValues?.get(1)
             return if (href != null) {
-                ParsedHtml(HtmlKind.LINK, endIndex, content = content, href = href)
+                ParsedHtml(HtmlKind.LINK, endIndex, content = content, href = href, markdown = true)
             } else {
-                ParsedHtml(HtmlKind.RAW, endIndex, content = content)
+                ParsedHtml(HtmlKind.RAW, endIndex, content = content, markdown = true)
             }
         }
-        return ParsedHtml(HtmlKind.RAW, endIndex, content = content)
+        return ParsedHtml(HtmlKind.RAW, endIndex, content = content, markdown = tagName !in BLOCK_TAGS)
     }
 
     private fun findCloseTag(text: String, from: Int, tagName: String): Int {
@@ -495,8 +527,16 @@ object MarkdownParser {
             when (tag.kind) {
                 HtmlKind.IMAGE -> out += Inline.Image(tag.alt.orEmpty(), tag.src.orEmpty())
                 HtmlKind.BREAK -> out += Inline.TextRun("\n")
-                HtmlKind.LINK -> out += Inline.Link(tag.href.orEmpty(), parseHtmlInline(tag.content.orEmpty()))
-                HtmlKind.RAW -> out += parseHtmlInline(tag.content.orEmpty())
+                HtmlKind.LINK -> out += Inline.Link(
+                    tag.href.orEmpty(),
+                    if (tag.markdown) parseInline(tag.content.orEmpty()) else parseHtmlInline(tag.content.orEmpty()),
+                )
+
+                HtmlKind.RAW -> out += if (tag.markdown) {
+                    parseInline(tag.content.orEmpty())
+                } else {
+                    parseHtmlInline(tag.content.orEmpty())
+                }
             }
             i = tag.endIndex
             textStart = i

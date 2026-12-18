@@ -18,6 +18,7 @@ import com.github.catlina.ui.account.AccountsRoute
 import com.github.catlina.ui.code.CodeViewerRoute
 import com.github.catlina.ui.code.FileTreeRoute
 import com.github.catlina.ui.common.NoPermissionDialog
+import com.github.catlina.ui.contributors.ContributorsRoute
 import com.github.catlina.ui.detail.DetailRoute
 import com.github.catlina.ui.issues.IssuesRoute
 import com.github.catlina.ui.login.LoginRoute
@@ -30,6 +31,7 @@ import com.github.catlina.ui.repos.ReposRoute
 import com.github.catlina.ui.repos.StarredRoute
 import com.github.catlina.ui.search.SearchRoute
 import com.github.catlina.ui.settings.SettingsRoute
+import com.github.catlina.ui.user.UserProfileRoute
 
 /**
  * 应用导航图。
@@ -106,6 +108,32 @@ fun GitHubNavHost(
                 owner = Routes.dec(entry.arguments?.getString("owner")),
                 repo = Routes.dec(entry.arguments?.getString("repo")),
                 onDenied = onDenied,
+            )
+        }
+
+        composable(
+            route = Routes.CONTRIBUTORS,
+            arguments = listOf(
+                navArgument("owner") { type = NavType.StringType },
+                navArgument("repo") { type = NavType.StringType },
+            ),
+        ) { entry ->
+            ContributorsRoute(
+                viewModel = viewModel,
+                navController = navController,
+                owner = Routes.dec(entry.arguments?.getString("owner")),
+                repoName = Routes.dec(entry.arguments?.getString("repo")),
+            )
+        }
+
+        composable(
+            route = Routes.USER,
+            arguments = listOf(navArgument("login") { type = NavType.StringType }),
+        ) { entry ->
+            UserProfileRoute(
+                viewModel = viewModel,
+                navController = navController,
+                login = Routes.dec(entry.arguments?.getString("login")),
             )
         }
 

@@ -65,6 +65,13 @@ class GitHubApiImpl(
     override suspend fun getUserByLogin(login: String): ApiResult<UserInfo> =
         fetchOne(listOf(USERS, login), UserInfo.serializer())
 
+    override suspend fun listUserRepos(login: String, page: Int, perPage: Int): ApiResult<List<Repo>> =
+        fetchList(
+            segments = listOf(USERS, login, REPOS),
+            query = pageQuery(page, perPage) + mapOf("sort" to "updated"),
+            itemSerializer = Repo.serializer(),
+        )
+
     // endregion
 
     // region ---------- 仓库 ----------
@@ -81,8 +88,16 @@ class GitHubApiImpl(
     override suspend fun listBranches(owner: String, repo: String): ApiResult<List<Branch>> =
         fetchList(repoPath(owner, repo, BRANCHES), pageQuery(1, MAX_PER_PAGE), Branch.serializer())
 
-    override suspend fun listContributors(owner: String, repo: String): ApiResult<List<Contributor>> =
-        fetchList(repoPath(owner, repo, CONTRIBUTORS), pageQuery(1, MAX_PER_PAGE), Contributor.serializer())
+    override suspend fun listContributors(
+        owner: String,
+        repo: String,
+        page: Int,
+        perPage: Int,
+    ): ApiResult<List<Contributor>> = fetchList(
+        repoPath(owner, repo, CONTRIBUTORS),
+        pageQuery(page, perPage),
+        Contributor.serializer(),
+    )
 
     override suspend fun getTree(
         owner: String,

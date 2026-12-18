@@ -4,10 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -18,10 +21,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -33,9 +40,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.github.catlina.ui.markdown.MarkdownParser.Block
 import com.github.catlina.ui.markdown.MarkdownParser.Inline
 
@@ -55,13 +64,14 @@ fun MarkdownText(
     scrollable: Boolean = true,
     onLinkClick: (String) -> Unit = {},
     imageResolver: ((String) -> String?)? = null,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
 ) {
     val blocks = rememberMarkdown(markdown)
     val content: @Composable () -> Unit = {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(contentPadding),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             blocks.forEach { block ->
@@ -250,31 +260,53 @@ private fun splitParagraphSegments(inlines: List<Inline>, imagesEnabled: Boolean
             buf = mutableListOf()
         }
     }
+    fun emitImage(image: Inline.Image, linkUrl: String?) {
+        flush()
+        segments += ParagraphSegment.Image(image, linkUrl)
+    }
     for (inline in inlines) {
-        if (imagesEnabled && inline is Inline.Image) {
-            flush()
-            segments += ParagraphSegment.Image(inline)
+        if (!imagesEnabled) {
+            buf += inline
             continue
         }
-        if (imagesEnabled && inline is Inline.Link) {
-            val badge = inline.children.singleOrNull() as? Inline.Image
-            if (badge != null) {
-                flush()
-                segments += ParagraphSegment.Image(badge, linkUrl = inline.url)
-                continue
+        when (inline) {
+            is Inline.Image -> emitImage(inline, linkUrl = null)
+
+            is Inline.Link -> {
+                if (inline.children.any { it is Inline.Image }) {
+                    // 链接里包了图片：徽章 [![alt](img)](url)、<a><picture><img></picture></a> 等。
+                    // 图片单独成段（点击打开链接），其余文本仍按链接样式显示。
+                    for (child in inline.children) {
+                        if (child is Inline.Image) {
+                            emitImage(child, inline.url)
+                        } else {
+                            buf += Inline.Link(inline.url, listOf(child))
+                        }
+                    }
+                } else {
+                    buf += inline
+                }
             }
+
+            else -> buf += inline
         }
-        buf += inline
     }
     flush()
     return segments
 }
 
-/** 渲染单张 Markdown 图片；加载失败或无法解析地址时回退为 alt 文本。 */
+/**
+ * 渲染单张 Markdown 图片。
+ *
+ * 保持图片原始大小：图片像素按 dp 处理（对齐 GitHub 的 CSS px 语义，小徽章不会被拉满整行）；
+ * 只有原始宽度超过可用宽度时才按比例缩小到可用宽度。
+ * 加载失败或无法解析地址时回退为 alt 文本。
+ */
 @Composable
 private fun ImageView(image: Inline.Image, imageResolver: ((String) -> String?)?, linkUrl: String? = null) {
     val resolved = imageResolver?.invoke(image.src).orEmpty()
     var failed by remember(resolved) { mutableStateOf(false) }
+    var intrinsic by remember(resolved) { mutableStateOf<Size?>(null) }
     if (resolved.isEmpty() || failed) {
         Text(
             text = image.alt.ifEmpty { image.src },
@@ -282,15 +314,45 @@ private fun ImageView(image: Inline.Image, imageResolver: ((String) -> String?)?
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 2.dp),
         )
-    } else {
-        val uriHandler = LocalUriHandler.current
-        val link = linkUrl?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+        return
+    }
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    val link = linkUrl?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+    val density = LocalDensity.current
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        val availableWidth: Dp = if (constraints.hasBoundedWidth) {
+            with(density) { constraints.maxWidth.toDp() }
+        } else {
+            Dp.Unspecified
+        }
+        val measured = intrinsic
+        val targetWidth: Dp
+        val targetHeight: Dp
+        if (measured != null && measured.width > 0f && measured.height > 0f) {
+            // 图片像素按 dp 处理（GitHub CSS px 语义），只有超过可用宽度时才等比缩小
+            val natural = measured.width.dp
+            val capped = if (availableWidth != Dp.Unspecified && natural > availableWidth) availableWidth else natural
+            targetWidth = capped
+            targetHeight = capped * (measured.height / measured.width)
+        } else {
+            // 尚未拿到原始尺寸：先占位（1dp），加载成功后按原始尺寸展示
+            targetWidth = 1.dp
+            targetHeight = 1.dp
+        }
         AsyncImage(
-            model = resolved,
+            model = ImageRequest.Builder(context)
+                .data(resolved)
+                .size(coil.size.Size.ORIGINAL)
+                .build(),
             contentDescription = image.alt.ifEmpty { null },
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 2.dp)
+                .size(targetWidth, targetHeight)
                 .then(
                     if (link != null) {
                         Modifier.clickable { uriHandler.openUri(link) }
@@ -299,6 +361,12 @@ private fun ImageView(image: Inline.Image, imageResolver: ((String) -> String?)?
                     },
                 ),
             contentScale = ContentScale.Fit,
+            onSuccess = { state ->
+                val size = state.painter.intrinsicSize
+                if (size.width > 0f && size.height > 0f) {
+                    intrinsic = Size(size.width, size.height)
+                }
+            },
             onError = { failed = true },
         )
     }

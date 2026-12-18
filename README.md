@@ -10,18 +10,39 @@
 | Code | 仓库列表 → 分支列表 → 文件树浏览 → 单文件查看 |
 | Issue | 列表（open/closed 切换）+ 详情 + 评论 |
 | Pull | 列表（open/closed 切换）+ 详情（含 +/− 行数、changed files） |
-| 用户 | 个人信息页、权限清单、Token 类型与 ID |
+| 用户 | 个人信息页（头像 / 统计）、任意用户主页（资料 + 公开仓库）、权限清单、Token 类型与 ID |
 | 搜索 | 仓库 / Issue / 用户 三类搜索 |
 | Star | 我 Star 的仓库列表 |
 | 通知 | 通知列表 |
-| Markdown | README / Markdown 文件渲染：标题、列表、表格、代码块、链接、图片、HTML 标签 |
+| Markdown | README / Markdown 文件渲染：标题、列表、表格、代码块、链接、图片（含 SVG）、HTML 标签 |
 
 全部列表页支持下拉刷新。
+
+## V2.1 更新
+
+- **SVG 支持**：接入 `coil-svg`（`coil.decode.SvgDecoder`），README 里的 `<img src="*.svg">`、徽章、贡献图等 SVG 图片可直接渲染；SVG 解析失败或地址无法访问时仍回退为 alt 文本。
+- **Markdown 渲染细节**：
+  - 图片**保持原始大小**：图片像素按 dp（GitHub CSS px）语义处理，小徽章不会再被拉满整行；只有原始宽度超过可用宽度时才等比缩小到屏幕宽度；
+  - 行内 HTML 标签（`<sub>` `<sup>` `<span>` 等）内的 Markdown 正常解析（与 GitHub 一致），块级 HTML（`<div>` `<p>` `<table>` 等）内按原始 HTML 处理；
+  - 支持 `<a><picture><img ...></picture></a>` 等「链接包图片」的嵌套图片渲染（徽章、hero 图等）；
+  - **Issue / PR 详情页**的正文与评论改为 Markdown 渲染（标题、列表、代码块、表格、链接、图片、HTML；相对图片按仓库默认分支解析）。
+- **图片 / 头像缓存**：`GitHubApp` 提供全局 Coil `ImageLoader`（实现 `ImageLoaderFactory`）：
+  - 内存缓存：最多 25% 可用内存；
+  - 磁盘缓存：`cacheDir/image_cache`，上限 100MB，跨重启保留；同一头像/图片 URL 不再重复下载（GitHub 头像 URL 自带长缓存头，命中即不请求）。
+  - 头像加载中 / 加载失败时显示首字母圆形占位（网络慢或头像失效不再空白）。
+- **用户主页**（`ui/user/UserProfileScreen.kt`）：
+  - 新增 `user/{login}` 路由：头像、昵称、简介、公司 / 所在地 / 博客 / 邮箱、统计、注册时间、公开仓库列表（点击进入仓库），并可在浏览器打开 GitHub 主页。
+  - 仓库主页信息卡新增**作者入口**（头像 + 名称 + 「查看作者主页」）；贡献者头像、贡献者详情行也可点击进入对应用户主页。
+  - 「我的」页新增当前登录用户的头像展示。
+- **贡献者**（`ui/repo/RepoDetailScreen.kt` + `ui/contributors/ContributorsScreen.kt`）：
+  - 仓库主页标题改为「贡献者（N 人）」，N = **总共贡献者人数**；头像最多展示**前 7 位**（分页拉取，`CONTRIBUTORS_MAX_PAGES=5 × 100`，约覆盖 GitHub 该接口上限 500 位）。
+  - 点击贡献者卡片进入**贡献者详情页**：每个用户一行（头像 + 昵称 + 简介），简介按行通过 `GET /users/{login}` 按需加载并缓存，点击行进入用户主页。
+- 版本：`2.1.0`（versionCode 3）。
 
 ## V2 更新
 
 - **Markdown 渲染增强**（`ui/markdown/`）：
-  - 支持 GitHub 风格 HTML 标签：`<a>`、`<img>`、`<div>`、`<p>`、`<span>`、`<br>` 等，嵌套 HTML 递归处理；标签剥离、内容按原始 HTML 语义渲染（HTML 内的 Markdown 不再二次解析）。
+  - 支持 GitHub 风格 HTML 标签：`<a>`、`<img>`、`<div>`、`<p>`、`<span>`、`<br>` 等，嵌套 HTML 递归处理；标签剥离、内容按原始 HTML 语义渲染（块级 HTML 内不再二次解析 Markdown；行内标签的 Markdown 解析见 V2.1）。
   - 支持 `![alt](src)` 图片语法与 `[![alt](img)](url)` 徽章图片（点击打开链接）。
   - 图片地址解析：相对路径按当前文件所在目录解析并拼到 `raw.githubusercontent.com`（支持 `./`、`../`、`/` 仓库根路径、绝对 URL）；加载失败或无法解析时回退为 alt 文本。
   - http(s) 链接可点击打开浏览器。
@@ -142,7 +163,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ## 技术栈
 
-Kotlin 2.2 · Jetpack Compose (Material3) · Navigation Compose · OkHttp 5 · kotlinx.serialization · AndroidX Security Crypto · Coil 2（图片加载） · Robolectric
+Kotlin 2.2 · Jetpack Compose (Material3) · Navigation Compose · OkHttp 5 · kotlinx.serialization · AndroidX Security Crypto · Coil 2（图片加载 + SVG） · Robolectric
 
 ## License
 

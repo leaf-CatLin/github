@@ -1,9 +1,7 @@
 package com.github.catlina.ui.repo
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,10 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.CallMerge
 import androidx.compose.material.icons.filled.Code
@@ -36,13 +34,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.github.catlina.data.auth.Permission
 import com.github.catlina.data.auth.PermissionSet
 import com.github.catlina.data.model.Contributor
@@ -53,6 +48,7 @@ import com.github.catlina.ui.common.LoadingView
 import com.github.catlina.ui.common.MetaText
 import com.github.catlina.ui.common.RefreshableBox
 import com.github.catlina.ui.common.StatRow
+import com.github.catlina.ui.common.UserAvatar
 import com.github.catlina.ui.markdown.MarkdownText
 import com.github.catlina.ui.markdown.repoImageResolver
 
@@ -74,6 +70,8 @@ fun RepoDetailScreen(
     readmeError: String?,
     contributors: List<Contributor>?,
     contributorsLoading: Boolean,
+    onOpenUser: (String) -> Unit,
+    onOpenContributors: () -> Unit,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onOpenCode: () -> Unit,
@@ -133,6 +131,32 @@ fun RepoDetailScreen(
                                     fontWeight = FontWeight.SemiBold,
                                 )
                             }
+                            // ------- 作者主页入口：头像 + 名称，点击进入作者主页 -------
+                            Spacer(Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onOpenUser(repo.ownerLogin) }
+                                    .padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                UserAvatar(
+                                    avatarUrl = repo.owner?.avatarUrl,
+                                    name = repo.ownerLogin,
+                                    size = 32.dp,
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(repo.ownerLogin, style = MaterialTheme.typography.titleSmall)
+                                    MetaText("查看作者主页")
+                                }
+                                Icon(
+                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = "进入作者主页",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                             if (!repo.description.isNullOrBlank()) {
                                 Spacer(Modifier.height(6.dp))
                                 Text(repo.description, style = MaterialTheme.typography.bodyMedium)
@@ -188,16 +212,18 @@ fun RepoDetailScreen(
                         Spacer(Modifier.height(16.dp))
                     }
 
-                    // ------- 需求④：仓库贡献者 -------
+                    // ------- 贡献者：最多展示前 7 位，标题带总共人数；点击卡片进入详情 -------
                     val contributorList = contributors
                     if (contributorsLoading && contributorList == null) {
                         MetaText("贡献者加载中…")
                         Spacer(Modifier.height(16.dp))
                     } else if (!contributorList.isNullOrEmpty()) {
-                        Text("贡献者", style = MaterialTheme.typography.titleSmall)
+                        Text("贡献者（${contributorList.size} 人）", style = MaterialTheme.typography.titleSmall)
                         Spacer(Modifier.height(8.dp))
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClick = onOpenContributors),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                         ) {
                             Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
@@ -205,22 +231,18 @@ fun RepoDetailScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    contributorList.take(8).forEach { contributor ->
-                                        ContributorAvatar(contributor, Modifier.size(36.dp))
-                                    }
-                                    if (contributorList.size > 8) {
-                                        MetaText("+${contributorList.size - 8}")
+                                    contributorList.take(7).forEach { contributor ->
+                                        // 点击头像直接进入该用户主页（子点击优先于卡片点击）
+                                        UserAvatar(
+                                            avatarUrl = contributor.avatarUrl,
+                                            name = contributor.login,
+                                            size = 36.dp,
+                                            modifier = Modifier.clickable { onOpenUser(contributor.login) },
+                                        )
                                     }
                                 }
                                 Spacer(Modifier.height(8.dp))
-                                val names = contributorList.take(8).joinToString("、") { it.login }
-                                Text(
-                                    text = "${contributorList.size} 位贡献者：$names" +
-                                        if (contributorList.size > 8) " 等" else "",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                MetaText("点击卡片查看全部贡献者，点击头像进入主页 ›")
                             }
                         }
                         Spacer(Modifier.height(16.dp))
@@ -349,32 +371,5 @@ private fun EntryCard(
                 MetaText(subtitle)
             }
         }
-    }
-}
-
-/** 贡献者头像：有 avatar_url 用 Coil 加载，失败或缺失时回退为首字母圆形占位。 */
-@Composable
-private fun ContributorAvatar(contributor: Contributor, modifier: Modifier = Modifier) {
-    val avatar = contributor.avatarUrl
-    if (avatar.isNullOrBlank()) {
-        Box(
-            modifier = modifier
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = contributor.login.take(1).uppercase().ifEmpty { "?" },
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    } else {
-        AsyncImage(
-            model = avatar,
-            contentDescription = "${contributor.login}（${contributor.contributions} 次贡献）",
-            modifier = modifier.clip(CircleShape),
-            contentScale = ContentScale.Crop,
-        )
     }
 }

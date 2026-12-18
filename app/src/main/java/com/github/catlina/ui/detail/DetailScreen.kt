@@ -2,6 +2,7 @@ package com.github.catlina.ui.detail
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +28,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +45,8 @@ import com.github.catlina.ui.common.MetaText
 import com.github.catlina.ui.common.RefreshableBox
 import com.github.catlina.ui.common.StatusBadge
 import com.github.catlina.ui.common.VSpace
+import com.github.catlina.ui.markdown.MarkdownText
+import com.github.catlina.ui.markdown.repoImageResolver
 
 /** Issue / PR 详情页（两者共用布局，差异在头部信息区）。 */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,6 +65,10 @@ fun DetailScreen(
 ) {
     val number = issue?.number ?: pull?.number ?: 0
     val title = issue?.title ?: pull?.title ?: "详情"
+    // 正文 / 评论里的相对图片地址按默认分支（raw.githubusercontent 支持 HEAD）解析
+    val owner = repoFullName.substringBefore('/', "")
+    val repoName = repoFullName.substringAfter('/', "")
+    val markdownImageResolver = remember(repoFullName) { repoImageResolver(owner, repoName, "HEAD", "") }
 
     Scaffold(
         topBar = {
@@ -89,7 +97,7 @@ fun DetailScreen(
                 issue == null && pull == null -> ErrorView("内容不存在")
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                    contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item {
@@ -137,9 +145,13 @@ fun DetailScreen(
                                 )
                                 if (!issue?.body.isNullOrBlank() || !pull?.body.isNullOrBlank()) {
                                     VSpace(10)
-                                    Text(
-                                        issue?.body ?: pull?.body ?: "",
-                                        style = MaterialTheme.typography.bodyMedium,
+                                    // Issue / PR 正文按 GitHub Markdown 渲染（标题、列表、代码块、链接、图片、HTML 等）
+                                    MarkdownText(
+                                        markdown = issue?.body ?: pull?.body ?: "",
+                                        modifier = Modifier.fillMaxWidth(),
+                                        scrollable = false,
+                                        imageResolver = markdownImageResolver,
+                                        contentPadding = PaddingValues(0.dp),
                                     )
                                 }
                                 val labels: List<Label> = issue?.labels ?: pull?.labels ?: emptyList()
@@ -201,9 +213,13 @@ fun DetailScreen(
                                         MetaText(comment.createdAt ?: "")
                                     }
                                     VSpace(6)
-                                    Text(
-                                        comment.body ?: "",
-                                        style = MaterialTheme.typography.bodyMedium,
+                                    // 评论正文同样按 Markdown 渲染
+                                    MarkdownText(
+                                        markdown = comment.body ?: "",
+                                        modifier = Modifier.fillMaxWidth(),
+                                        scrollable = false,
+                                        imageResolver = markdownImageResolver,
+                                        contentPadding = PaddingValues(0.dp),
                                     )
                                 }
                             }

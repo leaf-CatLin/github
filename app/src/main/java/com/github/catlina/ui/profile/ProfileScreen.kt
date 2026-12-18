@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -40,6 +41,7 @@ import com.github.catlina.ui.common.MetaText
 import com.github.catlina.ui.common.RefreshableBox
 import com.github.catlina.ui.common.StatRow
 import com.github.catlina.ui.common.StatusBadge
+import com.github.catlina.ui.common.UserAvatar
 import com.github.catlina.ui.login.kindLabel
 
 /**
@@ -93,12 +95,22 @@ fun ProfileScreen(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                     ) {
                         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                            Text(
-                                text = user?.name?.takeIf { it.isNotBlank() } ?: user?.login ?: "-",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            MetaText("@" + (user?.login ?: "-"))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                UserAvatar(
+                                    avatarUrl = user?.avatarUrl,
+                                    name = user?.login ?: "-",
+                                    size = 64.dp,
+                                )
+                                Spacer(Modifier.width(14.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = user?.name?.takeIf { it.isNotBlank() } ?: user?.login ?: "-",
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    MetaText("@" + (user?.login ?: "-"))
+                                }
+                            }
                             if (!user?.bio.isNullOrBlank()) {
                                 Spacer(Modifier.height(8.dp))
                                 Text(user!!.bio!!, style = MaterialTheme.typography.bodyMedium)

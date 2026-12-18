@@ -356,4 +356,42 @@ class MarkdownParserTest {
         val joined = p.inline.joinToString("") { (it as? Inline.TextRun)?.text ?: "" }
         assertEquals("a < b 且 c < d", joined)
     }
+
+    @Test
+    fun `inline html tag content parses markdown`() {
+        val blocks = MarkdownParser.parse("""<sub>赞助 [Vectrust](https://x.test) 与 [我们](mailto:a@b.c)</sub>""")
+        val p = blocks.single() as Block.Paragraph
+        val link = p.inline.filterIsInstance<Inline.Link>().firstOrNull()
+        assertNotNull(link)
+        assertEquals("https://x.test", link!!.url)
+    }
+
+    @Test
+    fun `block html tag content does not parse markdown`() {
+        val blocks = MarkdownParser.parse("""<div align="center">[x](https://x.test)</div>""")
+        val p = blocks.single() as Block.Paragraph
+        assertTrue(p.inline.none { it is Inline.Link })
+        val text = p.inline.filterIsInstance<Inline.TextRun>().joinToString("") { it.text }
+        assertTrue(text.contains("[x](https://x.test)"))
+    }
+
+    @Test
+    fun `anchor wrapping picture image`() {
+        val blocks = MarkdownParser.parse(
+            """<a href="docs/guide.md"><picture><source srcset="a-dark.svg"><img src="assets/hero.svg" alt="hero"></picture></a>""",
+        )
+        val p = blocks.single() as Block.Paragraph
+        val link = p.inline.single() as Inline.Link
+        assertEquals("docs/guide.md", link.url)
+        assertTrue(link.children.any { it is Inline.Image && it.src == "assets/hero.svg" })
+    }
+
+    @Test
+    fun `image inside generic anchor link`() {
+        val blocks = MarkdownParser.parse("""<a href="https://x.test"><img src="p.png" alt="p"></a>""")
+        val p = blocks.single() as Block.Paragraph
+        val link = p.inline.single() as Inline.Link
+        assertEquals("https://x.test", link.url)
+        assertTrue(link.children.single() == Inline.Image("p", "p.png"))
+    }
 }

@@ -94,6 +94,8 @@ fun RepoRoute(
             else navController.navigate(Routes.pulls(owner, repoName))
         },
         onOpenRepo = { o, r -> navController.navigate(Routes.repo(o, r)) },
+        onOpenUser = { login -> navController.navigate(Routes.user(login)) },
+        onOpenContributors = { navController.navigate(Routes.contributors(owner, repoName)) },
         onDenied = onDenied,
     )
 }

@@ -18,6 +18,8 @@ object Routes {
 
     const val REPO = "repo/{owner}/{repo}"
     const val BRANCHES = "branches/{owner}/{repo}"
+    const val CONTRIBUTORS = "contributors/{owner}/{repo}"
+    const val USER = "user/{login}"
     const val TREE = "tree/{owner}/{repo}/{branch}?path={path}"
     const val FILE = "file/{owner}/{repo}/{branch}/{path}"
     const val ISSUES = "issues/{owner}/{repo}"
@@ -27,6 +29,10 @@ object Routes {
 
     fun repo(owner: String, repo: String) = "repo/${enc(owner)}/${enc(repo)}"
     fun branches(owner: String, repo: String) = "branches/${enc(owner)}/${enc(repo)}"
+    fun contributors(owner: String, repo: String) = "contributors/${enc(owner)}/${enc(repo)}"
+
+    /** 任意 GitHub 用户的主页。 */
+    fun user(login: String) = "user/${enc(login)}"
     fun issues(owner: String, repo: String) = "issues/${enc(owner)}/${enc(repo)}"
     fun pulls(owner: String, repo: String) = "pulls/${enc(owner)}/${enc(repo)}"
     fun issueDetail(owner: String, repo: String, number: Int) = "issue/${enc(owner)}/${enc(repo)}/$number"

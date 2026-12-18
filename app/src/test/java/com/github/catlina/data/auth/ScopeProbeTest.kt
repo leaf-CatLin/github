@@ -535,7 +535,13 @@ private class FakeGitHubApi(
     override suspend fun listStarred(page: Int, perPage: Int): ApiResult<List<Repo>> = unused("listStarred")
     override suspend fun getRepo(owner: String, repo: String): ApiResult<Repo> = unused("getRepo")
     override suspend fun listBranches(owner: String, repo: String): ApiResult<List<Branch>> = unused("listBranches")
-    override suspend fun listContributors(owner: String, repo: String): ApiResult<List<Contributor>> = unused("listContributors")
+    override suspend fun listContributors(
+        owner: String,
+        repo: String,
+        page: Int,
+        perPage: Int,
+    ): ApiResult<List<Contributor>> = unused("listContributors")
+    override suspend fun listUserRepos(login: String, page: Int, perPage: Int): ApiResult<List<Repo>> = unused("listUserRepos")
     override suspend fun getTree(
         owner: String,
         repo: String,

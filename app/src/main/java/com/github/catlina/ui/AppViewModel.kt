@@ -65,6 +65,18 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     private val _profile = MutableStateFlow(UiState<UserInfo>())
     val profile: StateFlow<UiState<UserInfo>> = _profile.asStateFlow()
 
+    // ------------------------------------------------------------ 其他用户主页
+
+    private val _userProfile = MutableStateFlow(UiState<UserInfo>())
+    val userProfile: StateFlow<UiState<UserInfo>> = _userProfile.asStateFlow()
+
+    private val _userRepos = MutableStateFlow(UiState<List<Repo>>())
+    val userRepos: StateFlow<UiState<List<Repo>>> = _userRepos.asStateFlow()
+
+    /** 按需加载的用户公开信息（贡献者详情页展示简介），key = login。 */
+    private val _userInfos = MutableStateFlow<Map<String, UserInfo>>(emptyMap())
+    val userInfos: StateFlow<Map<String, UserInfo>> = _userInfos.asStateFlow()
+
     // ------------------------------------------------------------ 仓库
 
     private val _repos = MutableStateFlow(UiState<List<Repo>>())
@@ -283,6 +295,11 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         _detail.value = UiState()
         _notifications.value = UiState()
         _search.value = SearchState()
+        _userProfile.value = UiState()
+        _userRepos.value = UiState()
+        _userInfos.value = emptyMap()
+        userProfileLogin = null
+        userInfoInFlight.clear()
         startedRepos = false
         startScheduler()
     }
@@ -421,7 +438,10 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     private var contributorsRepoKey: String? = null
 
     /**
-     * 拉取仓库贡献者（GET /repos/{owner}/{repo}/contributors，前 100，按贡献数降序）。
+     * 拉取仓库全部贡献者（GET /repos/{owner}/{repo}/contributors，分页拉取直到不足一页）。
+     *
+     * GitHub 该接口最多返回约 500 位贡献者，因此按每页 100 最多翻 [CONTRIBUTORS_MAX_PAGES] 页；
+     * 拉到的总数即「总共的贡献者人数」（主页「贡献者（N 人）」用它）。
      * 属于仓库主页的附加信息：失败不阻塞主页；切换仓库时清空上一个仓库的贡献者。
      */
     fun loadContributors(owner: String, repo: String) {
@@ -432,21 +452,102 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         }
         _contributors.value = if (_contributors.value.data == null) _contributors.value.withLoading() else _contributors.value.withRefreshing()
         viewModelScope.launch {
-            when (val result = api.listContributors(owner, repo)) {
-                is ApiResult.Success -> _contributors.value =
-                    _contributors.value.withData(result.data)
+            val all = mutableListOf<Contributor>()
+            var lastResult: ApiResult<List<Contributor>>? = null
+            var page = 1
+            while (page <= CONTRIBUTORS_MAX_PAGES) {
+                val result = api.listContributors(owner, repo, page, CONTRIBUTOR_PAGE_SIZE)
+                lastResult = result
+                if (result !is ApiResult.Success) break
+                all += result.data
+                // 不足一页 => 已到最后一页
+                if (result.data.size < CONTRIBUTOR_PAGE_SIZE) break
+                page++
+            }
+            when {
+                // 成功（即使为空/只成功了一部分页）都按「已拿到全部」处理
+                all.isNotEmpty() || lastResult is ApiResult.Success -> _contributors.value =
+                    _contributors.value.withData(all)
 
-                is ApiResult.NoPermission -> if (_contributors.value.data == null) {
+                lastResult is ApiResult.NoPermission -> if (_contributors.value.data == null) {
                     _contributors.value = _contributors.value.withNoPermission()
                 } else {
                     _contributors.value = _contributors.value.copy(isRefreshing = false)
                 }
 
-                else -> if (_contributors.value.data == null) {
-                    _contributors.value = _contributors.value.withError(result.userMessage())
+                lastResult != null -> if (_contributors.value.data == null) {
+                    _contributors.value = _contributors.value.withError(lastResult.userMessage())
                 } else {
                     _contributors.value = _contributors.value.copy(isRefreshing = false)
                 }
+
+                else -> _contributors.value = _contributors.value.copy(isRefreshing = false)
+            }
+        }
+    }
+
+    // ======================================================================
+    // 其他用户主页（作者 / 贡献者）
+    // ======================================================================
+
+    private var userProfileLogin: String? = null
+    private val userInfoInFlight = mutableSetOf<String>()
+
+    /** 进入某个用户的主页：切换用户时先清空上一个用户的数据，再加载资料 + 公开仓库。 */
+    fun loadUserProfile(login: String) {
+        if (login.isBlank()) return
+        if (userProfileLogin != login) {
+            userProfileLogin = login
+            _userProfile.value = UiState()
+            _userRepos.value = UiState()
+        }
+        _userProfile.value = if (_userProfile.value.data == null) _userProfile.value.withLoading() else _userProfile.value.withRefreshing()
+        _userRepos.value = if (_userRepos.value.data == null) _userRepos.value.withLoading() else _userRepos.value.withRefreshing()
+        viewModelScope.launch {
+            when (val result = api.getUserByLogin(login)) {
+                is ApiResult.Success -> {
+                    _userProfile.value = _userProfile.value.withData(result.data)
+                    _userInfos.value = _userInfos.value + (login to result.data)
+                }
+
+                is ApiResult.Unauthorized -> _userProfile.value = _userProfile.value.withError("Token 无效或已过期")
+
+                else -> if (_userProfile.value.data == null) {
+                    _userProfile.value = _userProfile.value.withError(result.userMessage())
+                } else {
+                    _userProfile.value = _userProfile.value.copy(isRefreshing = false)
+                }
+            }
+        }
+        viewModelScope.launch {
+            when (val result = api.listUserRepos(login, 1, USER_REPOS_PAGE_SIZE)) {
+                is ApiResult.Success -> _userRepos.value = _userRepos.value.withData(result.data)
+
+                is ApiResult.NoPermission -> if (_userRepos.value.data == null) {
+                    _userRepos.value = _userRepos.value.withNoPermission()
+                } else {
+                    _userRepos.value = _userRepos.value.copy(isRefreshing = false)
+                }
+
+                else -> if (_userRepos.value.data == null) {
+                    _userRepos.value = _userRepos.value.withError(result.userMessage())
+                } else {
+                    _userRepos.value = _userRepos.value.copy(isRefreshing = false)
+                }
+            }
+        }
+    }
+
+    /** 贡献者详情页按需加载简介（GET /users/{login}）：同一 login 成功加载后不再重复请求。 */
+    fun loadUserInfo(login: String) {
+        if (login.isBlank()) return
+        if (_userInfos.value.containsKey(login)) return
+        if (!userInfoInFlight.add(login)) return
+        viewModelScope.launch {
+            when (val result = api.getUserByLogin(login)) {
+                is ApiResult.Success -> _userInfos.value = _userInfos.value + (login to result.data)
+                // 失败时允许之后重试
+                else -> userInfoInFlight.remove(login)
             }
         }
     }
@@ -865,6 +966,17 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     override fun onCleared() {
         super.onCleared()
         scheduler.stop()
+    }
+
+    private companion object {
+        /** 贡献者接口每页数量（GitHub 上限 100）。 */
+        const val CONTRIBUTOR_PAGE_SIZE = 100
+
+        /** 贡献者最多翻页数：GitHub 该接口约返回前 500 位贡献者。 */
+        const val CONTRIBUTORS_MAX_PAGES = 5
+
+        /** 用户主页公开仓库第一页数量。 */
+        const val USER_REPOS_PAGE_SIZE = 100
     }
 }
 

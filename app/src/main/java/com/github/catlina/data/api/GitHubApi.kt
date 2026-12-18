@@ -34,13 +34,16 @@ interface GitHubApi {
     suspend fun getUser(): ApiResult<MetaPayload<UserInfo>>
     suspend fun getUserByLogin(login: String): ApiResult<UserInfo>
 
+    /** 某个用户的公开仓库（用户主页展示，按最近更新排序）。 */
+    suspend fun listUserRepos(login: String, page: Int = 1, perPage: Int = 30): ApiResult<List<Repo>>
+
     // ---------- 仓库 ----------
     suspend fun listMyRepos(page: Int, perPage: Int = 30): ApiResult<List<Repo>>
     suspend fun listStarred(page: Int, perPage: Int = 30): ApiResult<List<Repo>>
     suspend fun getRepo(owner: String, repo: String): ApiResult<Repo>
     suspend fun listBranches(owner: String, repo: String): ApiResult<List<Branch>>
-    /** 仓库贡献者（按贡献数降序，取第一页）。 */
-    suspend fun listContributors(owner: String, repo: String): ApiResult<List<Contributor>>
+    /** 仓库贡献者（按贡献数降序，分页；每页最多 100）。 */
+    suspend fun listContributors(owner: String, repo: String, page: Int = 1, perPage: Int = 100): ApiResult<List<Contributor>>
     suspend fun getTree(owner: String, repo: String, branch: String, recursive: Boolean = true): ApiResult<GitTree>
     suspend fun getContents(owner: String, repo: String, path: String, ref: String?): ApiResult<List<ContentEntry>>
 

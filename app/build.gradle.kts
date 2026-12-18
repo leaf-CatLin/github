@@ -13,8 +13,8 @@ android {
         applicationId = "com.github.catlina"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "2.0.0"
+        versionCode = 3
+        versionName = "2.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -77,6 +77,8 @@ dependencies {
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
 
     implementation("io.coil-kt:coil-compose:2.7.0")
+    // SVG 解码（README 徽章 / 贡献图等）；配合 GitHubApp 里的全局 ImageLoader 使用
+    implementation("io.coil-kt:coil-svg:2.7.0")
 
     implementation("com.squareup.okhttp3:okhttp:5.0.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
